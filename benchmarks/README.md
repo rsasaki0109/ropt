@@ -180,6 +180,15 @@ All 12,528 timed arrivals preserve exact poses/non-timing work and pass unchange
 accuracy/native agreement checks. The candidate's 54-stage recipe stays frozen;
 the live builder returns to the preceding 53 stages.
 
+## Batch SE2 pose graphs versus GTSAM 4.3.0
+
+[Batch LM versus GTSAM LM/GN](BATCH_GTSAM.md) solves Intel943, CSAIL1045 and
+synthetic 3,500/10,000-pose graphs from identical seeds at tolerances 1e-5 and 1e-10.
+With `initial_damping = 1e-8`, ropt is **1.27x–1.93x** faster than the faster GTSAM
+optimizer and wins **80/80** paired rounds across two campaigns. With the library
+default damping, GTSAM Gauss–Newton is faster. Planless sparse LDLᵀ updates now
+resume destination searches; factors are bit-for-bit unchanged.
+
 ## Fresh native iSAM2 comparison before refinement termination change
 
 [Mixed-AD selective ropt versus freshly built GTSAM 4.2.1](CURRENT_NATIVE_ISAM2.md)

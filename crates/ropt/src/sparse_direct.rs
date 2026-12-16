@@ -702,11 +702,24 @@ fn factor_numeric(
         // Preserve the previous right-looking arithmetic order: l_i * original a_jk.
         for i in start + 1..end {
             let column = symbolic.rows[i];
+            // Without a stored plan, locate destinations exactly as the planner does:
+            // rows ascend, so each search resumes after the previous destination and
+            // contiguous clique suffixes need no search at all.
+            let destination_start = symbolic.offsets[column];
+            let destinations = &symbolic.rows[destination_start..symbolic.offsets[column + 1]];
+            let mut position = 0;
             for q in i..end {
                 let target = if let Some(targets) = &symbolic.update_targets {
                     targets[update_index]
                 } else {
-                    symbolic.entry(column, symbolic.rows[q])
+                    let row = symbolic.rows[q];
+                    if destinations.get(position) != Some(&row) {
+                        position += destinations[position..]
+                            .binary_search(&row)
+                            .expect("symbolic fill contains every Schur entry");
+                    }
+                    position += 1;
+                    destination_start + position - 1
                 };
                 update_index += 1;
                 values[target] += -values[i] * scratch[q - start - 1];

@@ -23,6 +23,7 @@ jobs:
       - run: cargo run -p ropt --example validate_isam_se2 --release --locked -- 100
       - run: cargo run -p ropt --example benchmark_cached_isam_se2 --release --locked -- 25 /tmp/ropt-cached-ci
       - run: cargo run -p ropt --example block_jacobi --locked
+      - run: cargo run -p ropt --example benchmark_batch_se2 --release --locked -- crates/ropt/tests/data/loop_se2.g2o --repeats 1 --warmup 0 --initial-damping 1e-8
       - run: cargo build -p ropt --example benchmark_pose_graph --example profile_pose_graph --example profile_ldl --example profile_symbolic --example benchmark_isam --example benchmark_isam_se2 --example benchmark_restart_isam_se2 --example benchmark_warm_isam_se2 --release --locked
       - run: python3 benchmarks/check_smoke.py target/release/examples/benchmark_pose_graph
       - run: python3 benchmarks/check_isam_smoke.py target/release/examples/benchmark_isam

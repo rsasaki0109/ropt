@@ -30,6 +30,14 @@ On a different recorded graph, [CSAIL](benchmarks/CSAIL_REAL_ISAM2.md), the same
 common-accuracy full-refresh policy is **2.29x / 2.28x faster** than the corrected
 GTSAM iSAM2 reference in primary/confirmation measurements, winning **12/12 pairs**.
 
+**Batch SLAM:** solving complete 2D pose graphs (Intel943, CSAIL1045 and synthetic
+3,500/10,000-pose worlds), ropt LM is **1.27x–1.93x faster** than the faster of
+GTSAM 4.3.0's Levenberg–Marquardt and Gauss–Newton optimizers. It wins all
+**80/80 paired rounds** across primary and confirmation campaigns, at matched
+tolerances, with cross-checked solutions. This uses `initial_damping = 1e-8`; with
+ropt's default `1e-3`, GTSAM Gauss–Newton is faster. GTSAM here is the
+single-threaded PyPI wheel. [Results, accuracy and limits](benchmarks/BATCH_GTSAM.md).
+
 A [fresh comparison of the mixed-AD selective backend](benchmarks/CURRENT_NATIVE_ISAM2.md)
 rebuilds GTSAM 4.2.1 and measures both solvers again on CSAIL: ropt stream medians
 are **13.739 / 16.865 s**, versus **25.609 / 26.878 s** for the accuracy-targeted

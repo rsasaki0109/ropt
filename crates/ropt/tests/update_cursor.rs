@@ -84,3 +84,40 @@ fn exact_update_plan_budget_keeps_the_same_destinations_and_search_fallback() {
     assert_eq!(s.assembly_entries(), 0);
     check(&j, options, 34);
 }
+
+#[test]
+fn resumed_destination_searches_match_plans_on_sparse_loop_graphs() {
+    // Chain of 3-wide blocks with long loop closures: Schur destinations are
+    // non-contiguous, so the planless path must resume its searches correctly.
+    let blocks = 40;
+    let n = 3 * blocks;
+    let mut edges: Vec<(usize, usize)> = (0..blocks - 1).map(|b| (b, b + 1)).collect();
+    edges.extend([(0, 17), (5, 31), (12, 39), (20, 3), (27, 9), (33, 18)]);
+    let mut j = DMatrix::zeros(3 * edges.len() + 3, n);
+    for k in 0..3 {
+        j[(k, k)] = 10.;
+    }
+    for (e, &(a, b)) in edges.iter().enumerate() {
+        for r in 0..3 {
+            for c in 0..3 {
+                let w = ((e * 9 + r * 3 + c) as f64 * 0.37).sin() * 0.3;
+                j[(3 + 3 * e + r, 3 * a + c)] = if r == c { -1. } else { w };
+                j[(3 + 3 * e + r, 3 * b + c)] = if r == c { 1. } else { -w };
+            }
+        }
+    }
+    for ordering in [
+        SparseOrdering::MinimumDegree,
+        SparseOrdering::BlockMinimumDegree { block_size: 3 },
+    ] {
+        let options = SparseLdlOptions {
+            ordering,
+            ..Default::default()
+        };
+        let planned = SparseLdlSymbolic::analyze(&csr(&j), &options).unwrap();
+        // Enough for normal/fill storage, too small for the optional update plan.
+        let limit = planned.factor_entries().max(planned.normal_entries());
+        assert!(limit < planned.update_entries());
+        check(&j, options, limit);
+    }
+}
