@@ -3,7 +3,9 @@ use crate::factor::{FactorGraph, FactorOptions, VariableId, VariableKind, read_s
 use crate::manifold::{SE2, SO2};
 use crate::noise::NoiseModel;
 use crate::pose_graph::{add_relative_pose2_factor, add_relative_pose2_factor_analytic};
-use crate::{DMatrix, DVector, Error, Loss};
+use crate::{
+    DMatrix, DVector, Error, LinearSolver, Loss, Options, SparseLdlOptions, SparseOrdering,
+};
 use nalgebra::Vector2;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -317,6 +319,33 @@ pub struct LoadedPoseGraph2 {
     pub anchors: BTreeSet<u64>,
 }
 impl LoadedPoseGraph2 {
+    /// Recommended batch LM options for loaded 2D pose graphs.
+    ///
+    /// Differs from [`Options::default`] in three ways, each measured in
+    /// `benchmarks/BATCH_GTSAM.md`:
+    /// - `initial_damping = 1e-8`: ropt damps `H_kk += λ·max(H_kk, 1)`, and long pose
+    ///   chains have normal eigenvalues near 1e-6 of the diagonal, so the generic
+    ///   `1e-3` suppresses global bending modes and costs several extra trials.
+    ///   Rejected trials still grow damping, so poor seeds remain safeguarded.
+    /// - Sparse LDLᵀ with 3×3 block minimum-degree ordering.
+    /// - Linear-residual checks of `1e-10` relative / `1e-9` absolute, because
+    ///   recorded information weights near 1e5 put roundoff above the generic `1e-12`.
+    ///
+    /// All other fields keep their defaults; adjust tolerances as needed.
+    /// The generic default is unchanged because near-zero initial damping makes
+    /// nearly linear problems end in `NoProgress` after reaching their optimum.
+    pub fn recommended_options() -> Options {
+        Options {
+            initial_damping: 1e-8,
+            linear_solver: LinearSolver::SparseLdl(SparseLdlOptions {
+                ordering: SparseOrdering::BlockMinimumDegree { block_size: 3 },
+                relative_tolerance: 1e-10,
+                absolute_tolerance: 1e-9,
+                ..SparseLdlOptions::default()
+            }),
+            ..Options::default()
+        }
+    }
     pub fn poses(&self, x: &DVector<f64>) -> Result<BTreeMap<u64, SE2>, Error> {
         self.variables
             .iter()

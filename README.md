@@ -34,8 +34,9 @@ GTSAM iSAM2 reference in primary/confirmation measurements, winning **12/12 pair
 3,500/10,000-pose worlds), ropt LM is **1.27x–1.93x faster** than the faster of
 GTSAM 4.3.0's Levenberg–Marquardt and Gauss–Newton optimizers. It wins all
 **80/80 paired rounds** across primary and confirmation campaigns, at matched
-tolerances, with cross-checked solutions. This uses `initial_damping = 1e-8`; with
-ropt's default `1e-3`, GTSAM Gauss–Newton is faster. GTSAM here is the
+tolerances, with cross-checked solutions. This uses
+`g2o::LoadedPoseGraph2::recommended_options()` (initial damping `1e-8`); with the
+generic `Options::default()` damping (`1e-3`), GTSAM Gauss–Newton is faster. GTSAM here is the
 single-threaded PyPI wheel. [Results, accuracy and limits](benchmarks/BATCH_GTSAM.md).
 
 A [fresh comparison of the mixed-AD selective backend](benchmarks/CURRENT_NATIVE_ISAM2.md)
@@ -1287,6 +1288,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 ```
+
+For real pose graphs, start from `LoadedPoseGraph2::recommended_options()`. It sets
+initial LM damping `1e-8`, sparse LDLᵀ with 3×3 block minimum-degree ordering, and
+linear-residual checks suited to large information weights. On the
+[batch GTSAM comparison](benchmarks/BATCH_GTSAM.md) it needs 3–8 LM trials instead
+of 7–20. The generic `Options::default()` keeps damping `1e-3`.
 
 The `pose_graph_g2o` example defaults to sparse LM; `--dense` selects the dense
 reference, `--huber scale` applies joint loss to each whitened edge, and

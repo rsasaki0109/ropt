@@ -5,9 +5,9 @@
 //! calls an exported function and reads results through pointer/length getters.
 //! Every solver step is a genuine `ropt::solve_local` / `ropt::solve` LM trial.
 use ropt::{
-    DVector, LinearSolver, Loss, Options, SparseLdlOptions, Termination,
+    DVector, LinearSolver, Loss, Options, Termination,
     autodiff::{AutoDiff, Jet},
-    g2o::{LoadedPoseGraph2, PoseGraph2},
+    g2o::{LoadedPoseGraph2, PoseGraph2, PoseJacobian},
     sparse::CgOptions,
     *,
 };
@@ -411,13 +411,9 @@ impl SolverKind {
     }
     fn linear_solver(self) -> LinearSolver {
         match self {
-            // Recorded graphs carry information weights up to ~1e5, so the default
-            // 1e-12 absolute residual check is relaxed for interactive use.
-            Self::SparseLdl => LinearSolver::SparseLdl(SparseLdlOptions {
-                relative_tolerance: 1e-9,
-                absolute_tolerance: 1e-9,
-                ..SparseLdlOptions::default()
-            }),
+            // ropt's recommended pose-graph setup: block ordering and residual
+            // checks suited to recorded information weights near 1e5.
+            Self::SparseLdl => LoadedPoseGraph2::recommended_options().linear_solver,
             Self::SparseCg => LinearSolver::SparseCg(CgOptions {
                 max_iterations: 10_000,
                 relative_tolerance: 1e-8,
@@ -471,7 +467,9 @@ impl Session {
     pub fn new(raw: RawGraph, solver: SolverKind, huber: f64) -> Result<Self, String> {
         let data = PoseGraph2::from_reader(raw.to_g2o().as_bytes()).map_err(|e| e.to_string())?;
         let loss = (huber > 0.0).then_some(Loss::Huber(huber));
-        let loaded = data.build(loss).map_err(|e| e.to_string())?;
+        let loaded = data
+            .build_with_jacobians(loss, PoseJacobian::Analytic)
+            .map_err(|e| e.to_string())?;
         let keys: Vec<u64> = loaded.variables.keys().copied().collect();
         let index: BTreeMap<u64, u32> = keys
             .iter()
@@ -495,7 +493,7 @@ impl Session {
             loaded,
             keys,
             x,
-            damping: Options::default().initial_damping,
+            damping: LoadedPoseGraph2::recommended_options().initial_damping,
             growth: 2.0,
             solver,
             info: StepInfo::default(),
@@ -540,7 +538,7 @@ impl Session {
             max_iterations: 1,
             initial_damping: self.damping,
             linear_solver: self.solver.linear_solver(),
-            ..Options::default()
+            ..LoadedPoseGraph2::recommended_options()
         };
         let report = solve_local(&self.loaded.graph, self.x.clone(), &options)
             .map_err(|e| format!("{e:?}"))?;

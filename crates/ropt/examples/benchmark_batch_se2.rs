@@ -2,7 +2,7 @@
 //! Only `solve_local` is timed; parsing and factor construction are excluded.
 //! Prints one JSON object per timed repeat.
 use ropt::{
-    g2o::{PoseGraph2, PoseJacobian},
+    g2o::{LoadedPoseGraph2, PoseGraph2, PoseJacobian},
     *,
 };
 use std::fs::File;
@@ -22,7 +22,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut jacobians = PoseJacobian::Analytic;
     let mut ordering = SparseOrdering::BlockMinimumDegree { block_size: 3 };
     let mut trace = false;
-    let mut initial_damping = Options::default().initial_damping;
+    let recommended = LoadedPoseGraph2::recommended_options();
+    let mut initial_damping = recommended.initial_damping;
     let mut max_entries = SparseLdlOptions::default().max_entries;
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
@@ -46,6 +47,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let input = input.ok_or("usage: benchmark_batch_se2 INPUT.g2o [--repeats N] [--warmup N] [--cost-tolerance C] [--max-iterations N] [--autodiff] [--scalar-ordering] [--output poses.g2o]")?;
     let data = PoseGraph2::from_reader(BufReader::new(File::open(&input)?))?;
     let loaded = data.build_with_jacobians(None, jacobians)?;
+    // Start from the documented pose-graph recommendation; flags override it.
+    let LinearSolver::SparseLdl(ldl) = recommended.linear_solver else {
+        return Err("recommended pose-graph options must use sparse LDL".into());
+    };
     let options = Options {
         max_iterations,
         cost_tolerance,
@@ -53,12 +58,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         linear_solver: LinearSolver::SparseLdl(SparseLdlOptions {
             ordering,
             max_entries,
-            // Recorded graphs carry information weights near 1e5; the default 1e-12
-            // absolute normal-residual check is below their roundoff floor.
-            relative_tolerance: 1e-10,
-            absolute_tolerance: 1e-9,
+            ..ldl
         }),
-        ..Options::default()
+        ..recommended
     };
     let mut last = None;
     for k in 0..warmup + repeats {
