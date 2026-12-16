@@ -1,0 +1,46 @@
+name: Playground (GitHub Pages)
+on:
+  push:
+    branches: [main]
+    paths:
+      - "crates/**"
+      - "site/**"
+      - "Cargo.*"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install 1.99.0 --profile minimal --target wasm32-unknown-unknown
+      - run: cargo test -p ropt-web --release --locked
+      - run: cargo build -p ropt-web --target wasm32-unknown-unknown --release --locked
+      - name: Assemble site
+        run: |
+          mkdir -p site/data
+          cp target/wasm32-unknown-unknown/release/ropt_web.wasm site/
+          cp crates/ropt/tests/data/loop_se2.g2o site/data/loop4.g2o
+          cp benchmarks/results/real_isam2/intel-vertigo943-original.g2o site/data/intel943.g2o
+          cp benchmarks/results/csail_real_isam2/csail-se-sync1045-original.g2o site/data/csail1045.g2o
+          ls -la site site/data
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

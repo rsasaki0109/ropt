@@ -9,6 +9,11 @@ Dense and sparse nonlinear least squares, automatic differentiation, Lie groups,
 and factor graphs. Pure Rust dependencies, with no C++ runtime or FFI.
 **Experimental / pre-alpha.**
 
+▶ **[Try it in your browser](https://rsasaki0109.github.io/ropt/)** — the solver compiled to
+WebAssembly: optimize recorded Intel / CSAIL pose graphs or random worlds step by step,
+upload your own `.g2o`, and click to start LM on 2D test functions
+([source](site/), [bindings](crates/ropt-web/)).
+
 ![ropt processes the complete recorded Intel943 graph: actual pose estimates, original energy and archived equal-accuracy iSAM2 comparison](docs/assets/ropt-hero.gif)
 
 *Recorded Intel SE2 measurements: 943 poses, 1,837 constraints. Actual selected

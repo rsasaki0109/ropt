@@ -1,3 +1,6 @@
 /target/
 /.venv-viz/
 __pycache__/
+# Assembled by .github/workflows/pages.yml
+/site/ropt_web.wasm
+/site/data/
