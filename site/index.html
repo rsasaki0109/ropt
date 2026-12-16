@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ropt playground — nonlinear optimization in your browser</title>
+<meta name="description" content="Run the ropt Rust optimization library in your browser via WebAssembly: pose-graph SLAM and Levenberg–Marquardt on 2D test functions.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1>ropt <span>playground</span></h1>
+    <p>A Rust-native nonlinear optimization library for robotics, compiled to WebAssembly. Every step below is a real <code>ropt</code> Levenberg–Marquardt trial running in your browser.</p>
+  </div>
+  <nav>
+    <button class="tab active" data-tab="slam">Pose-graph SLAM</button>
+    <button class="tab" data-tab="fn">LM on 2D functions</button>
+    <a class="gh" href="https://github.com/rsasaki0109/ropt" target="_blank" rel="noopener">GitHub ↗</a>
+  </nav>
+</header>
+
+<main>
+<section id="slam" class="panel active">
+  <aside class="controls">
+    <fieldset>
+      <legend>1 · Graph</legend>
+      <label>Dataset
+        <select id="dataset">
+          <option value="synthetic">Synthetic Manhattan world</option>
+          <option value="intel943.g2o">Intel Research Lab (943 poses, recorded)</option>
+          <option value="csail1045.g2o">MIT CSAIL (1,045 poses, recorded)</option>
+          <option value="loop4.g2o">Tiny 4-pose loop</option>
+          <option value="upload">Upload a .g2o file…</option>
+        </select>
+      </label>
+      <input type="file" id="upload" accept=".g2o,.txt" hidden>
+      <div id="synth-opts">
+        <label>Poses <output id="n-out"></output><input type="range" id="n" min="50" max="2000" step="50" value="500"></label>
+        <label>Odometry noise σ<sub>θ</sub> <output id="sr-out"></output><input type="range" id="sr" min="0.002" max="0.1" step="0.002" value="0.03"></label>
+        <label>Loop-closure probability <output id="lc-out"></output><input type="range" id="lc" min="0" max="1" step="0.05" value="0.6"></label>
+        <button id="new-world" class="secondary">🎲 New random world</button>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>2 · Initial guess</legend>
+      <label>Seeds
+        <select id="init">
+          <option value="1">Dead reckoning (compose odometry)</option>
+          <option value="0">As given in file</option>
+          <option value="2">Jitter the given seeds</option>
+        </select>
+      </label>
+      <label>Extra noise σ<sub>t</sub> <output id="it-out"></output><input type="range" id="it" min="0" max="0.2" step="0.005" value="0"></label>
+      <label>Extra noise σ<sub>θ</sub> <output id="ir-out"></output><input type="range" id="ir" min="0" max="0.1" step="0.002" value="0"></label>
+    </fieldset>
+    <fieldset>
+      <legend>3 · Solver</legend>
+      <label>Linear solver
+        <select id="solver">
+          <option value="0">Sparse LDLᵀ (minimum degree)</option>
+          <option value="1">Sparse PCG (matrix-free)</option>
+          <option value="2">Dense normal equations (small graphs)</option>
+        </select>
+      </label>
+      <label>Robust loss
+        <select id="loss">
+          <option value="0">Squared (none)</option>
+          <option value="1">Huber δ = 1</option>
+          <option value="3">Huber δ = 3</option>
+        </select>
+      </label>
+      <label class="inline"><input type="checkbox" id="slow"> Slow motion</label>
+    </fieldset>
+    <div class="buttons">
+      <button id="run" class="primary">▶ Optimize</button>
+      <button id="step">Step</button>
+      <button id="reset">↺ Reset</button>
+    </div>
+    <p id="pg-error" class="error" hidden></p>
+  </aside>
+  <div class="stage">
+    <canvas id="pg-canvas"></canvas>
+    <div class="legend">
+      <span><i class="sw odo"></i>odometry</span>
+      <span><i class="sw loop"></i>loop closure</span>
+      <span id="truth-key"><i class="sw truth"></i>ground truth</span>
+      <span class="hint">scroll to zoom · drag to pan · double-click to fit</span>
+    </div>
+    <div class="hud">
+      <div><b>iteration</b><span id="s-it">0</span></div>
+      <div><b>cost</b><span id="s-cost">–</span></div>
+      <div><b>damping λ</b><span id="s-damp">–</span></div>
+      <div><b>gain ratio ρ</b><span id="s-gain">–</span></div>
+      <div><b>trial</b><span id="s-acc">–</span></div>
+      <div><b>step time</b><span id="s-ms">–</span></div>
+      <div class="wide"><b>status</b><span id="s-status">ready</span></div>
+    </div>
+    <canvas id="pg-chart" class="chart"></canvas>
+  </div>
+</section>
+
+<section id="fn" class="panel">
+  <aside class="controls">
+    <fieldset>
+      <legend>Problem</legend>
+      <label>Function
+        <select id="fn-problem">
+          <option value="0">Rosenbrock (curved valley)</option>
+          <option value="1">Himmelblau (four minima)</option>
+          <option value="2">Beale (flat plateaus)</option>
+          <option value="3">Freudenstein–Roth (local minimum)</option>
+        </select>
+      </label>
+      <label>Algorithm
+        <select id="fn-algo">
+          <option value="0">Levenberg–Marquardt</option>
+          <option value="1">Gauss–Newton</option>
+        </select>
+      </label>
+      <p class="note">Click anywhere on the map to start a solve from that point. Residuals are differentiated with <code>ropt</code>'s forward-mode automatic differentiation (dual-number jets). Red rings mark rejected LM trials, after which damping λ grows.</p>
+      <p id="fn-residuals" class="formula"></p>
+    </fieldset>
+    <div class="hud tall">
+      <div><b>trials</b><span id="f-it">–</span></div>
+      <div><b>rejected</b><span id="f-rej">–</span></div>
+      <div><b>final x</b><span id="f-x">–</span></div>
+      <div><b>final cost</b><span id="f-cost">–</span></div>
+      <div class="wide"><b>termination</b><span id="f-term">–</span></div>
+    </div>
+  </aside>
+  <div class="stage">
+    <canvas id="fn-canvas" class="crosshair"></canvas>
+    <canvas id="fn-chart" class="chart"></canvas>
+  </div>
+</section>
+</main>
+
+<footer>
+  ropt is experimental / pre-alpha · MIT OR Apache-2.0 · Recorded datasets: Intel Research Lab and MIT CSAIL pose graphs as archived in the repository's <a href="https://github.com/rsasaki0109/ropt/tree/main/benchmarks">benchmarks</a>.
+</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>
