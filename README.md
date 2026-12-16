@@ -14,7 +14,7 @@ WebAssembly: optimize recorded Intel / CSAIL pose graphs or random worlds step b
 upload your own `.g2o`, and click to start LM on 2D test functions
 ([source](site/), [bindings](crates/ropt-web/)).
 
-![ropt processes the complete recorded Intel943 graph: actual pose estimates, original energy and archived equal-accuracy iSAM2 comparison](docs/assets/ropt-hero.gif)
+[![ropt processes the complete recorded Intel943 graph: actual pose estimates, original energy and archived equal-accuracy iSAM2 comparison](docs/assets/ropt-hero.gif)](https://rsasaki0109.github.io/ropt/#intel)
 
 *Recorded Intel SE2 measurements: 943 poses, 1,837 constraints. Actual selected
 arrival checkpoints; pose-ID order is inferred because the source has no timestamps.
@@ -51,16 +51,17 @@ unchanged accuracy gates; this is not a speed improvement.
 
 | Bundle adjustment | Nonlinear least squares |
 | --- | --- |
-| ![Actual synthetic BA checkpoints: camera poses, landmarks and reprojections converge](docs/assets/ba-convergence.gif) | ![Actual Rosenbrock LM trials follow the curved valley to the minimum, including rejected steps](docs/assets/rosenbrock-convergence.gif) |
+| ![Actual synthetic BA checkpoints: camera poses, landmarks and reprojections converge](docs/assets/ba-convergence.gif) | [![Actual Rosenbrock LM trials follow the curved valley to the minimum, including rejected steps](docs/assets/rosenbrock-convergence.gif)](https://rsasaki0109.github.io/ropt/#rosenbrock) |
 | 4 cameras · 12 landmarks · 48 observations. Two poses anchor frame and scale. Actual LM + block Schur checkpoints; visual interpolation. | Rosenbrock · forward automatic differentiation · LM gain-ratio decisions. Actual checkpoints, including rejections; no interpolation. |
 
 These two optimization demos are synthetic and make no comparative speed claim.
 Run `cargo run -p ropt --example bundle_adjustment --locked` or
-`cargo run -p ropt --example rosenbrock --locked`.
+`cargo run -p ropt --example rosenbrock --locked`. Click the Rosenbrock, Intel or
+CSAIL images to run the same solver [in your browser](https://rsasaki0109.github.io/ropt/).
 
 ### Geometry and measurements
 
-![Recorded Intel943 original seeds and ropt final geometry with retained loop constraints](docs/assets/intel943-trajectory.png)
+[![Recorded Intel943 original seeds and ropt final geometry with retained loop constraints](docs/assets/intel943-trajectory.png)](https://rsasaki0109.github.io/ropt/#intel)
 
 *The full recorded graph, using all original constraints and provided vertex seeds.*
 
@@ -70,7 +71,7 @@ Run `cargo run -p ropt --example bundle_adjustment --locked` or
 mark medians. All arrival-level accuracy checks pass on Intel943. Cloud variation
 is visible, and the result applies to the stated graph and policies.*
 
-![Recorded CSAIL odometry seeds and actual final geometry alongside all twelve accuracy-matched paired timings](docs/assets/csail-comparison.png)
+[![Recorded CSAIL odometry seeds and actual final geometry alongside all twelve accuracy-matched paired timings](docs/assets/csail-comparison.png)](https://rsasaki0109.github.io/ropt/#csail)
 
 *CSAIL: 1,045 poses · 1,172 original constraints. Both solvers use the same seeds
 integrated from original odometry. All 1,044 arrivals pass the unchanged accuracy
