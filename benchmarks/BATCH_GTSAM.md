@@ -43,9 +43,11 @@ Independent confirmation campaign (same protocol, separate run):
 | Manhattan10000 | 1e-10 | 296.0 | 592.4 | 503.6 | 375.7 | 1.27x | 5/5 |
 
 ropt beats the faster GTSAM optimizer in all **80/80 paired rounds**, by
-**1.27x–1.93x** on medians. This holds only with initial LM damping
-`initial_damping = 1e-8`. With ropt's library default (`1e-3`), ropt is slower
-than GTSAM Gauss–Newton on every case, as the "default λ₀" column shows.
+**1.27x–1.93x** on medians. This holds with
+[`LoadedPoseGraph2::recommended_options()`](../crates/ropt/src/g2o.rs), whose
+initial damping is `1e-8`. With the generic `Options::default()` damping
+(`1e-3`), ropt is slower than GTSAM Gauss–Newton on every case, as the
+"default λ₀" column shows.
 
 ## What changed in ropt
 
@@ -53,8 +55,14 @@ than GTSAM Gauss–Newton on every case, as the "default λ₀" column shows.
    `H_kk += λ·max(H_kk, 1)`. Long pose chains have normal-matrix eigenvalues
    around 1e-6 of the diagonal. The default `λ₀ = 1e-3` therefore suppresses the
    global bending modes, so LM needed 7–20 trials, all accepted with gain ratio
-   ρ≈1, where GTSAM needed 3–6. Starting at `1e-8` gives 3–8 trials. The library
-   default is unchanged; the benchmark driver sets it explicitly.
+   ρ≈1, where GTSAM needed 3–6. Starting at `1e-8` gives 3–8 trials.
+   `LoadedPoseGraph2::recommended_options()` packages this with block ordering
+   and suitable linear-residual checks; the benchmark driver, CI smoke run and
+   playground use it. The generic `Options::default()` keeps `1e-3`. Setting it
+   to `1e-8` globally was tried and rejected: three tests and two CI examples
+   failed (fixed-lag smoothing and the iSAM batch reference). On nearly linear
+   problems the first step reaches the optimum, the next trial is rejected by
+   roundoff, and LM reports `NoProgress` instead of convergence.
 2. **Planless sparse LDLᵀ updates.** When a factor's Schur-update plan exceeds
    the `max_entries` budget (Manhattan3500/10000 under the default 1e6), each
    update used to binary-search its destination over the whole column, which was
@@ -115,8 +123,8 @@ GTSAM LM makes no progress, and ropt does not converge within 200 trials.
 - ropt is a generic x86-64 release build (Rust 1.99.0). Both run single-threaded
   on a 4-vCPU cloud Xeon @ 2.10GHz. Cloud timing varies; GTSAM GN on
   Manhattan10000 ranged from about 0.31 s to 0.41 s across exploratory runs.
-- The benchmark driver relaxes sparse LDLᵀ's linear-residual check to an
-  absolute tolerance of 1e-9 and a relative tolerance of 1e-10. With the default
+- The recommended options relax sparse LDLᵀ's linear-residual check to an
+  absolute tolerance of 1e-9 and a relative tolerance of 1e-10. With the generic
   absolute 1e-12, CSAIL at tolerance 1e-10 fails with `LinearResidualTooLarge`
   (1.3e-12) under the default damping, because information weights near 1e5 put
   roundoff above that threshold.

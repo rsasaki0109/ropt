@@ -27,7 +27,7 @@ def variants(a, tolerance):
              ["--relative-tolerance", t, "--absolute-tolerance", t] + common)
     return {
         "ropt-lm": (ropt[0], ropt[1] + ["--initial-damping", "1e-8"]),
-        "ropt-lm-default-damping": ropt,
+        "ropt-lm-default-damping": (ropt[0], ropt[1] + ["--initial-damping", "1e-3"]),
         "gtsam-lm": (gtsam[0], gtsam[1] + ["--algorithm", "lm"]),
         "gtsam-gn": (gtsam[0], gtsam[1] + ["--algorithm", "gn"]),
     }

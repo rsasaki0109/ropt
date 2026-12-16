@@ -275,3 +275,59 @@ fn loop_closure_recovers_truth_across_backends_and_roundtrips_output() {
         assert!(evaluate(&second.graph).0.norm() < 2e-9);
     }
 }
+
+#[test]
+fn recommended_pose_graph_options_converge_with_fewer_trials_than_generic_defaults() {
+    // Dead-reckoned 60-pose square loop with drifted odometry and one closure.
+    let mut text = String::new();
+    let mut pose = (0.0_f64, 0.0_f64, 0.0_f64);
+    for i in 0..60_u64 {
+        text += &format!("VERTEX_SE2 {i} {} {} {}\n", pose.0, pose.1, pose.2);
+        let turn = if i % 15 == 14 {
+            std::f64::consts::FRAC_PI_2
+        } else {
+            0.
+        };
+        let (dx, dt) = (1.0 + 0.02 * (i as f64).sin(), turn + 0.01);
+        if i < 59 {
+            text += &format!("EDGE_SE2 {i} {} {dx} 0 {dt} 400 0 0 400 0 2500\n", i + 1);
+        }
+        pose = (
+            pose.0 + dx * pose.2.cos(),
+            pose.1 + dx * pose.2.sin(),
+            pose.2 + dt,
+        );
+    }
+    text += "EDGE_SE2 59 0 1 0 1.5707963267948966 400 0 0 400 0 2500\n";
+    let data = PoseGraph2::from_reader(text.as_bytes()).unwrap();
+    let loaded = data
+        .build_with_jacobians(None, PoseJacobian::Analytic)
+        .unwrap();
+    let recommended = LoadedPoseGraph2::recommended_options();
+    assert_eq!(recommended.initial_damping, 1e-8);
+    assert!(matches!(
+        recommended.linear_solver,
+        LinearSolver::SparseLdl(SparseLdlOptions {
+            ordering: SparseOrdering::BlockMinimumDegree { block_size: 3 },
+            ..
+        })
+    ));
+    let fast = solve_local(&loaded.graph, loaded.graph.initial(), &recommended).unwrap();
+    let generic = solve_local(
+        &loaded.graph,
+        loaded.graph.initial(),
+        &Options {
+            linear_solver: recommended.linear_solver,
+            ..Options::default()
+        },
+    )
+    .unwrap();
+    for report in [&fast, &generic] {
+        assert!(matches!(
+            report.termination,
+            Termination::Cost | Termination::Gradient | Termination::Step
+        ));
+    }
+    assert!((fast.cost - generic.cost).abs() <= 1e-8 * generic.cost.max(1.));
+    assert!(fast.iterations.len() < generic.iterations.len());
+}

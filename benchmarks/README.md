@@ -184,7 +184,7 @@ the live builder returns to the preceding 53 stages.
 
 [Batch LM versus GTSAM LM/GN](BATCH_GTSAM.md) solves Intel943, CSAIL1045 and
 synthetic 3,500/10,000-pose graphs from identical seeds at tolerances 1e-5 and 1e-10.
-With `initial_damping = 1e-8`, ropt is **1.27x–1.93x** faster than the faster GTSAM
+With `LoadedPoseGraph2::recommended_options()` (initial damping `1e-8`), ropt is **1.27x–1.93x** faster than the faster GTSAM
 optimizer and wins **80/80** paired rounds across two campaigns. With the library
 default damping, GTSAM Gauss–Newton is faster. Planless sparse LDLᵀ updates now
 resume destination searches; factors are bit-for-bit unchanged.
