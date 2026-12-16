@@ -411,9 +411,16 @@ window.addEventListener('resize', () => { drawGraph(); drawPgChart(); drawFuncti
     const res = await fetch('ropt_web.wasm');
     const { instance } = await WebAssembly.instantiate(await res.arrayBuffer(), {});
     wasm = instance.exports;
+    // Deep links used by the README: #intel, #csail, #rosenbrock, #himmelblau, #beale, #freudenstein.
+    const link = location.hash.slice(1).toLowerCase();
+    const datasets = { intel: 'intel943.g2o', csail: 'csail1045.g2o', loop: 'loop4.g2o' };
+    const problems = ['rosenbrock', 'himmelblau', 'beale', 'freudenstein'];
+    if (datasets[link]) $('dataset').value = datasets[link];
+    if (problems.includes(link)) $('fn-problem').value = String(problems.indexOf(link));
     await loadSource();
     prepare();
     selectProblem();
+    if (link === 'fn' || problems.includes(link)) document.querySelector('.tab[data-tab=fn]').click();
   } catch (e) {
     showError(`Failed to start WebAssembly: ${e}`);
   }
