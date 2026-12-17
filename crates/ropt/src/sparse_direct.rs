@@ -311,8 +311,40 @@ pub struct SparseLdlSymbolic {
     normal_offsets: Vec<usize>,
     normal_rows: Vec<usize>,
     max_off_diagonal: usize,
+    /// Fundamental supernode boundaries: columns `supernodes[s]..supernodes[s + 1]`
+    /// are consecutive elimination-tree parents with identical patterns below the
+    /// supernode, so their trailing `R` rows coincide.
+    supernodes: Vec<usize>,
+    /// Largest `|R| * width` over supernodes; numeric gathers two such panels.
+    max_panel: usize,
+    /// Optional relative-index plan: for each supernode, target `t` of its `R` rows
+    /// and `u >= t`, the offset of row `R[u]` within column `R[t]`.
     update_targets: Option<Vec<usize>>,
     assembly_targets: Option<Vec<usize>>,
+}
+/// Append, for each `u >= t`, the offset of `trailing[u]` within column
+/// `trailing[t]` (0 is its diagonal). Rows ascend, so each search resumes after the
+/// previous destination and contiguous suffixes need no search.
+fn relative_positions(
+    symbolic: &SparseLdlSymbolic,
+    trailing: &[usize],
+    t: usize,
+    out: &mut Vec<usize>,
+) {
+    let column = trailing[t];
+    let destinations = &symbolic.rows[symbolic.offsets[column]..symbolic.offsets[column + 1]];
+    debug_assert_eq!(destinations.first(), Some(&column));
+    out.push(0);
+    let mut position = 1;
+    for &row in &trailing[t + 1..] {
+        if destinations.get(position) != Some(&row) {
+            position += destinations[position..]
+                .binary_search(&row)
+                .expect("symbolic fill contains every Schur entry");
+        }
+        out.push(position);
+        position += 1;
+    }
 }
 pub(crate) fn column_ordering(
     j: &CsrMatrix,
@@ -466,6 +498,24 @@ impl SparseLdlSymbolic {
             rows.extend(column);
             offsets.push(rows.len());
         }
+        // Fundamental supernodes: column k + 1 joins column k when it is k's
+        // elimination-tree parent and k's pattern minus k + 1 has the same size as
+        // (hence equals) the parent's pattern.
+        let mut supernodes = vec![0];
+        let mut max_panel = 0;
+        for k in 0..n {
+            let count = offsets[k + 1] - offsets[k];
+            let joins_next = k + 1 < n
+                && count > 1
+                && rows[offsets[k] + 1] == k + 1
+                && offsets[k + 2] - offsets[k + 1] == count - 1;
+            if !joins_next {
+                let first = *supernodes.last().unwrap();
+                let trailing = count - 1;
+                max_panel = max_panel.max(trailing * (k + 1 - first));
+                supernodes.push(k + 1);
+            }
+        }
         let (pattern_offsets, pattern_indices) = j.pattern();
         let mut symbolic = Self {
             shape: j.shape(),
@@ -479,37 +529,26 @@ impl SparseLdlSymbolic {
             normal_offsets,
             normal_rows,
             max_off_diagonal,
+            supernodes,
+            max_panel,
             update_targets: None,
             assembly_targets: None,
         };
-        // Bound optional operation-index storage independently by the same entry
-        // budget. Dense/high-fill factors can fall back to binary searches.
-        let operations = (0..n).try_fold(0_usize, |sum, k| {
-            let off = symbolic.offsets[k + 1] - symbolic.offsets[k] - 1;
-            sum.checked_add(off.checked_mul(off.checked_add(1)?)? / 2)
-        });
+        // Bound optional relative-index storage by the same entry budget. Large
+        // plans fall back to per-factorization searches with identical arithmetic.
+        let operations = symbolic
+            .supernode_ranges()
+            .try_fold(0_usize, |sum, (_, last)| {
+                let m = symbolic.offsets[last + 1] - symbolic.offsets[last] - 1;
+                sum.checked_add(m.checked_mul(m.checked_add(1)?)? / 2)
+            });
         if let Some(operations) = operations.filter(|&count| count <= options.max_entries) {
             let mut targets = Vec::with_capacity(operations);
-            for k in 0..n {
-                for i in symbolic.offsets[k] + 1..symbolic.offsets[k + 1] {
-                    let column = symbolic.rows[i];
-                    let start = symbolic.offsets[column];
-                    let destinations = &symbolic.rows[start..symbolic.offsets[column + 1]];
-                    // The first Schur destination is this column's diagonal.
-                    debug_assert_eq!(destinations.first(), Some(&column));
-                    targets.push(start);
-                    let mut position = 1;
-                    for &row in &symbolic.rows[i + 1..symbolic.offsets[k + 1]] {
-                        // Common clique suffixes are contiguous. When another
-                        // row intervenes, search only the remaining suffix.
-                        if destinations.get(position) != Some(&row) {
-                            position += destinations[position..]
-                                .binary_search(&row)
-                                .expect("symbolic fill contains every Schur entry");
-                        }
-                        targets.push(start + position);
-                        position += 1;
-                    }
+            for (_, last) in symbolic.supernode_ranges() {
+                let trailing =
+                    &symbolic.rows[symbolic.offsets[last] + 1..symbolic.offsets[last + 1]];
+                for t in 0..trailing.len() {
+                    relative_positions(&symbolic, trailing, t, &mut targets);
                 }
             }
             symbolic.update_targets = Some(targets);
@@ -594,6 +633,18 @@ impl SparseLdlSymbolic {
     }
     /// Cached Schur-update destinations. Optional plan storage is at most max_entries;
     /// larger operation counts use searches without changing the factor or arithmetic.
+    /// Numeric scratch: one unscaled column plus two supernode panels.
+    fn scratch_len(&self) -> usize {
+        self.max_off_diagonal + 2 * self.max_panel
+    }
+    /// Supernode column ranges as (first, last) inclusive.
+    fn supernode_ranges(&self) -> impl Iterator<Item = (usize, usize)> + '_ {
+        self.supernodes.windows(2).map(|w| (w[0], w[1] - 1))
+    }
+    /// Number of fundamental supernodes (consecutive columns sharing one pattern).
+    pub fn supernode_count(&self) -> usize {
+        self.supernodes.len() - 1
+    }
     pub fn update_entries(&self) -> usize {
         self.update_targets.as_ref().map_or(0, Vec::len)
     }
@@ -620,7 +671,7 @@ impl SparseLdlSymbolic {
     /// For repeated numeric buffer reuse, use SparseLdlWorkspace instead.
     pub fn factor_normal(&self, j: &CsrMatrix, damping: f64) -> Result<SparseLdlFactor, Error> {
         let mut values = vec![0.0; self.factor_entries()];
-        let mut scratch = vec![0.0; self.max_off_diagonal];
+        let mut scratch = vec![0.0; self.scratch_len()];
         factor_numeric(self, j, damping, &mut values, &mut scratch)?;
         let mut lower = Vec::with_capacity(self.dimension());
         let mut diagonal = DVector::zeros(self.dimension());
@@ -678,7 +729,6 @@ fn factor_numeric(
             }
         }
     }
-    let mut update_index = 0;
     for k in 0..symbolic.dimension() {
         let diagonal = &mut values[symbolic.offsets[k]];
         *diagonal += damping * diagonal.max(1.0);
@@ -686,50 +736,84 @@ fn factor_numeric(
             return Err(Error::NonFinite);
         }
     }
-    for k in 0..symbolic.dimension() {
-        let (start, end) = (symbolic.offsets[k], symbolic.offsets[k + 1]);
-        let pivot = values[start];
-        if !pivot.is_finite() {
-            return Err(Error::NonFinite);
-        }
-        if pivot <= 0.0 {
-            return Err(Error::LinearSolve);
-        }
-        let count = end - start - 1;
-        scratch[..count].copy_from_slice(&values[start + 1..end]);
-        for value in &mut values[start + 1..end] {
-            *value /= pivot;
-            if !value.is_finite() {
+    // Supernodal right-looking LDL^T. Every factor entry still receives its Schur
+    // contributions one column at a time, in ascending column order, as
+    // `value += -l * a` with the scaled multiplier `l` and the unscaled entry `a`;
+    // only destination lookup and memory traffic change, so factors are bit-for-bit
+    // those of the scalar column-by-column algorithm.
+    let plan = symbolic.update_targets.as_deref();
+    let mut cursor = 0;
+    let mut relative = Vec::new();
+    let (column, panels) = scratch.split_at_mut(symbolic.max_off_diagonal);
+    for (first, last) in symbolic.supernode_ranges() {
+        let width = last + 1 - first;
+        let trailing = &symbolic.rows[symbolic.offsets[last] + 1..symbolic.offsets[last + 1]];
+        let m = trailing.len();
+        let (multipliers, originals) = panels[..2 * m * width].split_at_mut(m * width);
+        for k in first..=last {
+            let (start, end) = (symbolic.offsets[k], symbolic.offsets[k + 1]);
+            let pivot = values[start];
+            if !pivot.is_finite() {
                 return Err(Error::NonFinite);
             }
-        }
-        // Preserve the previous right-looking arithmetic order: l_i * original a_jk.
-        for i in start + 1..end {
-            let column = symbolic.rows[i];
-            // Without a stored plan, locate destinations exactly as the planner does:
-            // rows ascend, so each search resumes after the previous destination and
-            // contiguous clique suffixes need no search at all.
-            let destination_start = symbolic.offsets[column];
-            let destinations = &symbolic.rows[destination_start..symbolic.offsets[column + 1]];
-            let mut position = 0;
-            for q in i..end {
-                let target = if let Some(targets) = &symbolic.update_targets {
-                    targets[update_index]
-                } else {
-                    let row = symbolic.rows[q];
-                    if destinations.get(position) != Some(&row) {
-                        position += destinations[position..]
-                            .binary_search(&row)
-                            .expect("symbolic fill contains every Schur entry");
-                    }
-                    position += 1;
-                    destination_start + position - 1
-                };
-                update_index += 1;
-                values[target] += -values[i] * scratch[q - start - 1];
-                if !values[target].is_finite() {
+            if pivot <= 0.0 {
+                return Err(Error::LinearSolve);
+            }
+            // Column k holds rows k + 1..=last, then the supernode's trailing rows.
+            let count = end - start - 1;
+            let inner = last - k;
+            let kk = k - first;
+            column[..count].copy_from_slice(&values[start + 1..end]);
+            for value in &mut values[start + 1..end] {
+                *value /= pivot;
+                if !value.is_finite() {
                     return Err(Error::NonFinite);
                 }
+            }
+            for u in 0..m {
+                originals[u * width + kk] = column[inner + u];
+                multipliers[u * width + kk] = values[start + 1 + inner + u];
+            }
+            // Column k + 1 + i lists column k's rows from position i on, at
+            // offsets 0 (its diagonal), 1, ... within that column.
+            for i in 0..inner {
+                let l = values[start + 1 + i];
+                let destination = symbolic.offsets[k + 1 + i] - i;
+                for (q, &a) in column[..count].iter().enumerate().skip(i) {
+                    let target = &mut values[destination + q];
+                    *target += -l * a;
+                    if !target.is_finite() {
+                        return Err(Error::NonFinite);
+                    }
+                }
+            }
+        }
+        // Schur update of the trailing rows into their own columns, one relative
+        // index map per (supernode, target column) instead of per scalar column.
+        for t in 0..m {
+            let column_start = symbolic.offsets[trailing[t]];
+            let targets: &[usize] = if let Some(plan) = plan {
+                cursor += m - t;
+                &plan[cursor - (m - t)..cursor]
+            } else {
+                relative.clear();
+                relative_positions(symbolic, trailing, t, &mut relative);
+                &relative
+            };
+            let lt = &multipliers[t * width..(t + 1) * width];
+            for (u, &offset) in (t..m).zip(targets) {
+                let au = &originals[u * width..(u + 1) * width];
+                let target = &mut values[column_start + offset];
+                let mut acc = *target;
+                for (l, a) in lt.iter().zip(au) {
+                    acc += -l * a;
+                }
+                // Non-finite values cannot become finite again, so one check per
+                // destination detects any intermediate overflow.
+                if !acc.is_finite() {
+                    return Err(Error::NonFinite);
+                }
+                *target = acc;
             }
         }
     }
@@ -864,7 +948,7 @@ impl SparseLdlWorkspace {
             if !rebound {
                 let symbolic = SparseLdlSymbolic::analyze(j, &self.options)?;
                 self.values.resize(symbolic.factor_entries(), 0.0);
-                self.column_scratch.resize(symbolic.max_off_diagonal, 0.0);
+                self.column_scratch.resize(symbolic.scratch_len(), 0.0);
                 self.solution
                     .resize_vertically_mut(symbolic.dimension(), 0.0);
                 self.residual
@@ -1171,10 +1255,11 @@ mod normal_rebind_tests {
 
     #[test]
     fn equal_normal_graph_rebinds_rows_and_plan_budget_without_changing_arithmetic() {
-        // 35 update destinations leave 28 assembly slots. One joint row fits;
-        // repeated joint rows require the same original search fallback.
+        // The dense graph is one supernode, so its relative-index plan is empty and
+        // the whole budget bounds assembly: one joint row needs 27 slots and fits;
+        // a repeated joint row needs 48 and requires the original search fallback.
         let options = SparseLdlOptions {
-            max_entries: 63,
+            max_entries: 40,
             ..Default::default()
         };
         let original = dense_graph(0, false, false);
@@ -1327,10 +1412,25 @@ mod update_cursor_tests {
                     )
                     .unwrap();
                     let mut expected = Vec::new();
-                    for k in 0..n {
-                        for i in s.offsets[k] + 1..s.offsets[k + 1] {
-                            for q in i..s.offsets[k + 1] {
-                                expected.push(s.entry(s.rows[i], s.rows[q]));
+                    for (first, last) in s.supernode_ranges() {
+                        // Every supernode column shares the last column's trailing rows.
+                        for k in first..last {
+                            let inner = last - k;
+                            assert_eq!(
+                                s.rows[s.offsets[k] + 1 + inner..s.offsets[k + 1]],
+                                s.rows[s.offsets[last] + 1..s.offsets[last + 1]]
+                            );
+                            assert!(
+                                s.rows[s.offsets[k] + 1..s.offsets[k] + 1 + inner]
+                                    .iter()
+                                    .copied()
+                                    .eq(k + 1..=last)
+                            );
+                        }
+                        let trailing = &s.rows[s.offsets[last] + 1..s.offsets[last + 1]];
+                        for (t, &column) in trailing.iter().enumerate() {
+                            for &row in &trailing[t..] {
+                                expected.push(s.entry(column, row) - s.offsets[column]);
                             }
                         }
                     }
@@ -1342,6 +1442,64 @@ mod update_cursor_tests {
         let s = SparseLdlSymbolic::analyze(&j, &Default::default()).unwrap();
         assert!(s.has_update_plan());
         assert_eq!(s.update_entries(), 0);
+    }
+
+    /// The planless path (searches per factorization) gives bit-identical factors
+    /// to the stored relative-index plan, and both match a dense Cholesky solve.
+    #[test]
+    fn planless_supernodal_updates_match_the_plan_on_loop_graphs() {
+        let blocks = 40;
+        let n = 3 * blocks;
+        let mut edges: Vec<(usize, usize)> = (0..blocks - 1).map(|b| (b, b + 1)).collect();
+        edges.extend([(0, 17), (5, 31), (12, 39), (20, 3), (27, 9), (33, 18)]);
+        let mut entries = (0..3).map(|k| (k, k, 10.)).collect::<Vec<_>>();
+        for (e, &(a, b)) in edges.iter().enumerate() {
+            for r in 0..3 {
+                for c in 0..3 {
+                    let w = ((e * 9 + r * 3 + c) as f64 * 0.37).sin() * 0.3;
+                    let row = 3 + 3 * e + r;
+                    entries.push((row, 3 * a + c, if r == c { -1. } else { w }));
+                    entries.push((row, 3 * b + c, if r == c { 1. } else { -w }));
+                }
+            }
+        }
+        let j = CsrMatrix::from_triplets(3 * edges.len() + 3, n, entries).unwrap();
+        for ordering in [
+            SparseOrdering::Natural,
+            SparseOrdering::MinimumDegree,
+            SparseOrdering::BlockMinimumDegree { block_size: 3 },
+        ] {
+            let options = SparseLdlOptions {
+                ordering,
+                ..Default::default()
+            };
+            let planned = SparseLdlSymbolic::analyze(&j, &options).unwrap();
+            assert!(planned.update_entries() > 0);
+            assert!(planned.supernode_count() < n);
+            let mut planless = SparseLdlSymbolic::analyze(&j, &options).unwrap();
+            planless.update_targets = None;
+            let mut a = vec![0.; planned.factor_entries()];
+            let mut b = a.clone();
+            let mut scratch = vec![0.; planned.scratch_len()];
+            factor_numeric(&planned, &j, 0.01, &mut a, &mut scratch).unwrap();
+            factor_numeric(&planless, &j, 0.01, &mut b, &mut scratch).unwrap();
+            assert_eq!(a, b);
+            let rhs = DVector::from_fn(n, |k, _| (k as f64 * 0.11).cos());
+            let x = planned
+                .factor_normal(&j, 0.01)
+                .unwrap()
+                .solve(&rhs)
+                .unwrap();
+            let mut dense = crate::DMatrix::zeros(j.shape().0, n);
+            for (r, c, v) in j.entries() {
+                dense[(r, c)] = v;
+            }
+            let mut h = dense.transpose() * dense;
+            for k in 0..n {
+                h[(k, k)] += 0.01 * h[(k, k)].max(1.);
+            }
+            assert!((&x - h.cholesky().unwrap().solve(&rhs)).norm() < 1e-10);
+        }
     }
 }
 

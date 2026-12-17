@@ -93,7 +93,11 @@ fn ascending_clique_fill_promotes_long_columns_and_preserves_the_exact_budget() 
     assert_eq!(symbolic.permutation(), (0..n).collect::<Vec<_>>());
     assert_eq!(symbolic.normal_entries(), 2 * n - 1);
     assert_eq!(symbolic.factor_entries(), count);
-    assert!(!symbolic.has_update_plan());
+    // The fully filled factor is one supernode: its Schur updates stay inside it,
+    // so the relative-index plan is empty (but present).
+    assert_eq!(symbolic.supernode_count(), 1);
+    assert!(symbolic.has_update_plan());
+    assert_eq!(symbolic.update_entries(), 0);
     assert_eq!(
         SparseLdlSymbolic::analyze(
             &j,

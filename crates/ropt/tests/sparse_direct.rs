@@ -513,29 +513,35 @@ fn lm_reanalyzes_when_exact_zero_derivatives_appear_or_disappear() {
 }
 #[test]
 fn optional_plan_budget_uses_searches_without_changing_numeric_results() {
-    let j = DMatrix::from_fn(7, 6, |r, c| {
-        if r == c {
-            2.
-        } else {
-            0.1 * ((r + c + 1) as f64).cos()
+    // Eight leaves, each coupled to all four hubs in one row: every leaf is its own
+    // supernode whose 4 trailing hubs need 10 relative indices, more than the fill.
+    let mut j = DMatrix::zeros(20, 12);
+    for k in 0..12 {
+        j[(k, k)] = 2.;
+    }
+    for leaf in 0..8 {
+        j[(12 + leaf, leaf)] = 1. + 0.1 * (leaf as f64).cos();
+        for hub in 8..12 {
+            j[(12 + leaf, hub)] = 0.3 * ((leaf + hub) as f64).sin();
         }
-    });
+    }
     let j = csr(&j);
     let planned = SparseLdlSymbolic::analyze(&j, &Default::default()).unwrap();
     assert!(planned.has_update_plan());
-    assert!(planned.update_entries() > 0);
+    assert!(planned.supernode_count() > 1);
+    let limit = planned.factor_entries().max(planned.normal_entries());
+    assert!(limit < planned.update_entries());
     let bounded = SparseLdlSymbolic::analyze(
         &j,
         &SparseLdlOptions {
-            max_entries: 21,
+            max_entries: limit,
             ..Default::default()
         },
     )
     .unwrap();
     assert!(!bounded.has_update_plan());
-    assert_eq!(bounded.assembly_entries(), 0);
     assert_eq!(planned.factor_entries(), bounded.factor_entries());
-    let b = DVector::from_vec(vec![0.1, 0.3, -0.1, 0.2, 0.4, -0.3]);
+    let b = DVector::from_fn(12, |k, _| (k as f64 * 0.7).sin());
     let a = planned.factor_normal(&j, 0.1).unwrap().solve(&b).unwrap();
     let z = bounded.factor_normal(&j, 0.1).unwrap().solve(&b).unwrap();
     assert_eq!(a, z); // identical arithmetic, not an approximate low-fill solve

@@ -21,7 +21,9 @@ fn check(j: &DMatrix<f64>, options: SparseLdlOptions, limit: usize) {
     };
     let b = SparseLdlSymbolic::analyze(&csr(j), &bounded).unwrap();
     assert!(a.has_update_plan());
-    assert!(!b.has_update_plan());
+    // Supernodal relative-index plans are often smaller than the fill itself;
+    // the bounded analysis drops the plan exactly when it exceeds the budget.
+    assert_eq!(b.has_update_plan(), a.update_entries() <= limit);
     assert_eq!(a.permutation(), b.permutation());
     assert_eq!(a.factor_entries(), b.factor_entries());
     let rhs = DVector::from_fn(j.ncols(), |k, _| (k as f64 * 0.17).cos());
@@ -66,23 +68,32 @@ fn planned_and_search_updates_match_dense_cholesky_for_all_orders() {
 
 #[test]
 fn exact_update_plan_budget_keeps_the_same_destinations_and_search_fallback() {
-    let n = 6;
-    let j = DMatrix::from_fn(8, n, |r, c| {
-        if r == c {
-            4.
-        } else {
-            0.2 + ((r + 2 * c) as f64 * 0.23).cos() * 0.1
+    // Eight leaves coupled to four hubs. The last leaf joins the hubs' supernode;
+    // each other leaf is its own supernode whose four trailing hubs need
+    // 4 * 5 / 2 = 10 relative indices: 70 in all, more than the 50 normal or
+    // factor entries.
+    let mut j = DMatrix::zeros(20, 12);
+    for k in 0..12 {
+        j[(k, k)] = 4.;
+    }
+    for leaf in 0..8 {
+        for hub in 8..12 {
+            j[(12 + leaf, hub)] = 0.2 + ((leaf + 2 * hub) as f64 * 0.23).cos() * 0.1;
         }
-    });
+        j[(12 + leaf, leaf)] = 1.;
+    }
     let options = SparseLdlOptions {
         ordering: SparseOrdering::Natural,
-        max_entries: 35,
+        max_entries: 70,
         ..Default::default()
     };
     let s = SparseLdlSymbolic::analyze(&csr(&j), &options).unwrap();
-    assert_eq!(s.update_entries(), 35);
+    assert_eq!(s.update_entries(), 70);
+    assert_eq!(s.supernode_count(), 8);
+    assert_eq!(s.factor_entries(), 50);
+    assert_eq!(s.normal_entries(), 50);
     assert_eq!(s.assembly_entries(), 0);
-    check(&j, options, 34);
+    check(&j, options, 69);
 }
 
 #[test]
@@ -115,9 +126,9 @@ fn resumed_destination_searches_match_plans_on_sparse_loop_graphs() {
             ..Default::default()
         };
         let planned = SparseLdlSymbolic::analyze(&csr(&j), &options).unwrap();
-        // Enough for normal/fill storage, too small for the optional update plan.
+        // Enough for normal/fill storage. Whether the plan also fits is checked
+        // inside; the crate's unit tests force the planless path on this graph.
         let limit = planned.factor_entries().max(planned.normal_entries());
-        assert!(limit < planned.update_entries());
         check(&j, options, limit);
     }
 }
