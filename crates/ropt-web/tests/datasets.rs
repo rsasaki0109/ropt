@@ -40,3 +40,25 @@ fn csail1045() {
     );
     run("crates/ropt/tests/data/loop_se2.g2o", false);
 }
+
+/// The benchmark tab's full solve reproduces the native `benchmark_batch_se2`
+/// result on Intel943 (final cost 273.2305558 at cost tolerance 1e-10).
+#[test]
+fn bench_solve_matches_native_batch_result() {
+    let path = format!(
+        "{}/../../benchmarks/results/real_isam2/intel-vertigo943-original.g2o",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let text = std::fs::read(path).unwrap();
+    // SAFETY: pointer and length describe `text`.
+    assert!(unsafe { ropt_web::pg_parse(text.as_ptr(), text.len()) } > 0);
+    assert_eq!(ropt_web::pg_bench_prepare(), 943);
+    assert_eq!(ropt_web::pg_bench_solve(1e-10), 0);
+    // SAFETY: the step buffer holds 11 f64 values.
+    let step = unsafe { std::slice::from_raw_parts(ropt_web::pg_step_ptr(), 4) };
+    let [iterations, initial, cost, termination] = [step[0], step[1], step[2], step[3]];
+    assert!((initial - 665.749449097).abs() < 1e-6, "{initial}");
+    assert!((cost - 273.2305558).abs() < 1e-6, "{cost}");
+    assert!((1.0..=10.0).contains(&iterations));
+    assert_eq!(termination, 3.0, "cost tolerance");
+}

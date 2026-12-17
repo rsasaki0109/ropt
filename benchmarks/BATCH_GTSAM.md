@@ -1,5 +1,8 @@
 # Batch SE2 pose graphs: ropt vs GTSAM
 
+> A later [three-way comparison](BATCH_COMPARISON.md) adds Ceres 2.2.0 and
+> re-measures all solvers after a symbolic-analysis speedup in ropt.
+
 This study compares complete batch optimization of 2D pose graphs: every
 measurement is available up front and solved from the same seeds. ropt uses
 Levenberg–Marquardt (LM) with analytic SE2 Jacobians and sparse LDLᵀ under block

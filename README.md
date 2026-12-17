@@ -39,6 +39,14 @@ tolerances, with cross-checked solutions. This uses
 generic `Options::default()` damping (`1e-3`), GTSAM Gauss–Newton is faster. GTSAM here is the
 single-threaded PyPI wheel. [Results, accuracy and limits](benchmarks/BATCH_GTSAM.md).
 
+**Batch SLAM vs Ceres 2.2:** with exactly ropt's residual and SuiteSparse CHOLMOD,
+ropt beats Ceres's default LM setup on CSAIL and both synthetic worlds (1.08x–2.11x)
+but not on Intel943. Ceres tuned the same way as ropt (large initial trust region,
+analytic Jacobians) is **1.45x–1.9x faster than ropt** on every dataset, because its
+iterations are cheaper. In the same campaigns ropt is 1.26x–2.54x faster than GTSAM.
+[Three-way results](benchmarks/BATCH_COMPARISON.md) ·
+[compare in the browser](https://rsasaki0109.github.io/ropt/#bench).
+
 A [fresh comparison of the mixed-AD selective backend](benchmarks/CURRENT_NATIVE_ISAM2.md)
 rebuilds GTSAM 4.2.1 and measures both solvers again on CSAIL: ropt stream medians
 are **13.739 / 16.865 s**, versus **25.609 / 26.878 s** for the accuracy-targeted

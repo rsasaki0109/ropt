@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Paired batch campaign: ropt LM vs native GTSAM LM / GN on the same seeded inputs.
+"""Paired batch campaign: ropt LM vs native GTSAM LM / GN (and, with --ceres,
+native Ceres LM) on the same seeded inputs.
 
 Every variant runs in its own fresh process pinned to one CPU, in an order that
 rotates every round. Each process discards `--warmup` solves and records
@@ -7,6 +8,7 @@ rotates every round. Each process discards `--warmup` solves and records
 Markdown summary of per-variant medians.
 
 Usage: run_campaign.py --data DIR --ropt BINARY --python GTSAM_PYTHON --out OUT
+                       [--ceres CERES_BATCH_BINARY]
 """
 import argparse
 import json
@@ -25,12 +27,17 @@ def variants(a, tolerance):
     ropt = ([a.ropt], ["--cost-tolerance", t] + common)
     gtsam = ([a.python, str(HERE / "gtsam_batch.py")],
              ["--relative-tolerance", t, "--absolute-tolerance", t] + common)
-    return {
+    out = {
         "ropt-lm": (ropt[0], ropt[1] + ["--initial-damping", "1e-8"]),
         "ropt-lm-default-damping": (ropt[0], ropt[1] + ["--initial-damping", "1e-3"]),
         "gtsam-lm": (gtsam[0], gtsam[1] + ["--algorithm", "lm"]),
         "gtsam-gn": (gtsam[0], gtsam[1] + ["--algorithm", "gn"]),
     }
+    if a.ceres:
+        ceres = ([a.ceres], ["--function-tolerance", t] + common)
+        out["ceres-lm"] = ceres
+        out["ceres-lm-tuned"] = (ceres[0], ceres[1] + ["--analytic", "--initial-radius", "1e8"])
+    return out
 
 
 def main():
@@ -39,6 +46,7 @@ def main():
     ap.add_argument("--ropt", required=True)
     ap.add_argument("--python", required=True)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--ceres", help="benchmarks/batch_ceres ceres_batch binary (optional)")
     ap.add_argument("--rounds", type=int, default=5)
     ap.add_argument("--repeats", type=int, default=3)
     ap.add_argument("--warmup", type=int, default=1)
@@ -65,20 +73,27 @@ def main():
                             samples.append(s)
                             log.write(json.dumps(s) + "\n")
                 print(f"done {dataset} {tol_name}", flush=True)
+    summarize(samples, list(variants(a, 0.0)), a.rounds)
+
+
+def summarize(samples, names, rounds):
+    """Median seconds and median final cost per variant; wins are ropt-lm rounds
+    faster than every non-ropt variant."""
+    others = [n for n in names if not n.startswith("ropt")]
     print()
-    print("| Dataset | Tolerance | ropt LM | ropt LM (default λ0) | GTSAM LM | GTSAM GN | best GTSAM / ropt | ropt faster rounds |")
-    print("| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |")
+    print("| Dataset | Tolerance | " + " | ".join(names) + " | ropt faster rounds |")
+    print("| --- | --- |" + " ---: |" * (len(names) + 1))
     for dataset in DATASETS:
         for tol_name in TOLERANCES:
-            med, rounds = {}, {}
-            for name in ["ropt-lm", "ropt-lm-default-damping", "gtsam-lm", "gtsam-gn"]:
+            cells, per_round = [], {}
+            for name in names:
                 xs = [s for s in samples if s["dataset"] == dataset and s["tolerance"] == tol_name and s["variant"] == name]
-                med[name] = statistics.median(s["seconds"] for s in xs)
-                rounds[name] = {r: statistics.median(s["seconds"] for s in xs if s["round"] == r) for r in range(a.rounds)}
-            best = min(med["gtsam-lm"], med["gtsam-gn"])
-            wins = sum(rounds["ropt-lm"][r] < min(rounds["gtsam-lm"][r], rounds["gtsam-gn"][r]) for r in range(a.rounds))
-            ms = lambda v: f"{1000 * v:.1f} ms"
-            print(f"| {dataset} | {tol_name} | {ms(med['ropt-lm'])} | {ms(med['ropt-lm-default-damping'])} | {ms(med['gtsam-lm'])} | {ms(med['gtsam-gn'])} | {best / med['ropt-lm']:.2f}x | {wins}/{a.rounds} |")
+                t = statistics.median(s["seconds"] for s in xs)
+                c = statistics.median(s["final_cost"] for s in xs)
+                cells.append(f"{1000 * t:.1f} ms<br>cost {c:.6g}")
+                per_round[name] = {r: statistics.median(s["seconds"] for s in xs if s["round"] == r) for r in range(rounds)}
+            wins = sum(per_round["ropt-lm"][r] < min(per_round[n][r] for n in others) for r in range(rounds))
+            print(f"| {dataset} | {tol_name} | " + " | ".join(cells) + f" | {wins}/{rounds} |")
 
 
 if __name__ == "__main__":
