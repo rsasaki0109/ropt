@@ -42,27 +42,35 @@ that solver's.
 
 | Dataset | Tol. | ropt LM | GTSAM LM | GTSAM GN | Ceres default | Ceres tuned |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| Intel943 | 1e-5 | 17.1 | 26.9 1.58x (10) | 21.5 1.26x (10) | 13.7 0.80x (0) | 9.1 0.53x (0) |
-| Intel943 | 1e-10 | 19.3 | 41.2 2.14x (10) | 33.8 1.76x (10) | 18.1 0.94x (4) | 10.9 0.57x (0) |
-| CSAIL1045 | 1e-5 | 11.9 | 25.2 2.12x (10) | 18.5 1.56x (10) | 21.5 1.81x (10) | 8.0 0.67x (0) |
-| CSAIL1045 | 1e-10 | 14.7 | 31.3 2.12x (10) | 23.2 1.57x (10) | 24.0 1.63x (10) | 10.2 0.69x (0) |
-| Manhattan3500 | 1e-5 | 42.2 | 107 2.54x (10) | 82.7 1.96x (10) | 52.0 1.23x (9) | 25.9 0.61x (0) |
-| Manhattan3500 | 1e-10 | 57.8 | 133 2.30x (10) | 98.4 1.70x (10) | 62.2 1.08x (10) | 30.9 0.54x (0) |
-| Manhattan10000 | 1e-5 | 194 | 458 2.37x (10) | 349 1.81x (10) | 394 2.03x (10) | 127 0.66x (0) |
-| Manhattan10000 | 1e-10 | 249 | 560 2.25x (10) | 399 1.60x (10) | 526 2.11x (10) | 163 0.65x (0) |
+| Intel943 | 1e-5 | 14.8 | 28.4 1.92x (10) | 23.4 1.58x (10) | 14.6 0.98x (4) | 9.5 0.64x (0) |
+| Intel943 | 1e-10 | 17.4 | 43.7 2.51x (10) | 35.9 2.07x (10) | 19.3 1.11x (9) | 11.9 0.68x (0) |
+| CSAIL1045 | 1e-5 | 12.1 | 28.7 2.38x (10) | 21.3 1.77x (10) | 23.3 1.93x (10) | 8.8 0.73x (0) |
+| CSAIL1045 | 1e-10 | 15.4 | 33.7 2.18x (10) | 25.5 1.65x (10) | 26.0 1.69x (10) | 11.0 0.71x (0) |
+| Manhattan3500 | 1e-5 | 39.2 | 112 2.87x (10) | 81.4 2.08x (10) | 55.3 1.41x (10) | 27.2 0.69x (0) |
+| Manhattan3500 | 1e-10 | 49.4 | 149 3.01x (10) | 108 2.19x (10) | 67.4 1.36x (10) | 35.2 0.71x (0) |
+| Manhattan10000 | 1e-5 | 178 | 465 2.62x (10) | 347 1.95x (10) | 391 2.20x (10) | 125 0.70x (0) |
+| Manhattan10000 | 1e-10 | 219 | 565 2.58x (10) | 407 1.86x (10) | 506 2.32x (10) | 164 0.75x (0) |
 
-- **GTSAM:** ropt is faster in all 160 paired rounds, by 1.26x–2.54x.
+- **GTSAM:** ropt is faster in all 160 paired rounds, by 1.58x–3.01x.
 - **Ceres default:** ropt is faster on CSAIL and both Manhattan worlds
-  (1.08x–2.11x, 59 of 60 rounds). It is slower on Intel943: 0.80x at 1e-5, and
-  0.94x at 1e-10, where ropt won 4 of 10 rounds.
-- **Ceres tuned:** Ceres is faster everywhere. ropt takes 1.45x–1.9x its time
-  and wins no rounds. Iteration counts are similar: on Manhattan10000 at 1e-10
-  both take 7. The gap is per-iteration cost, about 35 ms for ropt against
-  23 ms for Ceres. Ceres factors with CHOLMOD's supernodal Cholesky.
+  (1.36x–2.32x, 60 of 60 rounds), and on Intel943 at 1e-10 (1.11x, 9 of 10
+  rounds). Intel943 at 1e-5 is a tie: 0.98x, with ropt winning 4 of 10 rounds.
+- **Ceres tuned:** Ceres is faster everywhere. ropt takes 1.33x–1.56x its time
+  and wins no rounds. Both do the same number of linear solves. Ceres's reported
+  iteration count omits a final computed step that its function tolerance
+  rejects; `CERES_TRACE=1` prints the full trace. The gap is per-iteration cost:
+  on Manhattan10000 at 1e-10, about 31 ms per step for ropt against 23 ms for
+  Ceres, which uses CHOLMOD's supernodal Cholesky with BLAS kernels.
 
 The archived samples are in
 [`results/batch_three_way`](results/batch_three_way) (`primary/`,
-`confirmation/`). The two campaigns rank the solvers identically on every row, and every median agrees within 11%. The largest gap is default Ceres on CSAIL1045.
+`confirmation/`). The two campaigns rank the solvers identically on every row.
+ropt's own medians agree within 6% between them. Some other medians differ by
+up to 18% (GTSAM GN on Intel943 at 1e-5), so this cloud machine was noisier for
+those processes. The paired round counts are robust to that.
+[`before_supernodal/`](results/batch_three_way/before_supernodal) holds the first
+campaigns, run before the changes below. There, ropt took 1.45x–1.9x tuned
+Ceres's time and lost to default Ceres on Intel943.
 
 ## Accuracy
 
@@ -75,15 +83,36 @@ and the 1e-10 row is the equal-accuracy comparison. GTSAM minimises its own
 Pose2-local objective; the [GTSAM study](BATCH_GTSAM.md#accuracy) covers that
 cross-check.
 
-## Change in ropt measured here
+## Changes in ropt measured here
 
-Symbolic sparse LDLᵀ analysis now merges each column's pattern only into its
-elimination-tree parent. Previously it merged into every later row of the
-column. The fill pattern is the same by the standard elimination-tree argument,
-so factors are bit-for-bit unchanged and every test passes as before. On
-Manhattan10000 at 1e-10, ropt went from about 0.31 s to 0.27 s in paired A/B
-runs against `main`; Intel943 went from about 17.1 ms to 14.9 ms. Symbolic
-analysis had been about 20% of ropt's profile on Manhattan10000.
+All three leave the factor values bit-for-bit unchanged; every dataset reaches
+the identical final cost in the same number of iterations.
+
+1. **Elimination-tree symbolic analysis.** Each column's pattern is merged only
+   into its elimination-tree parent instead of every later row of the column.
+   The fill is the same by the standard elimination-tree argument.
+2. **Supernodal numeric updates.** Symbolic analysis records fundamental
+   supernodes: consecutive elimination-tree parents with identical patterns,
+   such as the three coordinates of a pose. Each supernode's Schur update to its
+   trailing rows is gathered into dense panels and scattered through one
+   relative-index map per (supernode, target column). Previously there was one
+   destination search per scalar column, and a finiteness branch on every flop.
+   Every factor entry still receives `value += -l * a` from one column at a
+   time, in ascending column order, so the arithmetic is unchanged. The optional
+   update plan now stores these relative maps under the same `max_entries`
+   budget.
+3. **Assembly reuse.** Without a stored assembly plan, the residual rows of one
+   factor share a support and reuse the first row's destinations.
+
+Single A/B observations against `main` at 1e-10 (not part of the campaigns):
+Manhattan10000 went from 287 ms to 205 ms, Manhattan3500 from 63 ms to 49 ms,
+and Intel943 from 18.9 ms to 17.0 ms. On Manhattan10000, the remaining profile
+is about 38% numeric factorization, 28% linearization (allocating analytic
+factor callbacks and double-double whitening) and 20% symbolic analysis and
+ordering. Analysis runs twice there, because log-map Jacobian entries
+proportional to the residual angle are exactly zero at dead-reckoning seeds.
+`CsrMatrix` never stores zeros, so the sparsity pattern changes after the first
+step.
 
 ## Browser (WebAssembly) runs
 
@@ -92,7 +121,7 @@ the same options through ropt's `wasm32-unknown-unknown` build. It uses the
 `pg_bench_prepare` / `pg_bench_solve` ABI, and a test checks it against the
 native Intel943 result. In headless Chromium on the benchmark machine, it
 reached the same final costs at 1.2x–1.6x native time (Intel943 at 1e-10:
-23 ms against 19 ms). These runs are not pinned or paired, so read them only
+23 ms against 19 ms, before the supernodal change). These runs are not pinned or paired, so read them only
 against the native ropt bar, not across solvers.
 
 ## Scope and limits

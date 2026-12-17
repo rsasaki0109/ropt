@@ -40,10 +40,12 @@ generic `Options::default()` damping (`1e-3`), GTSAM Gauss–Newton is faster. G
 single-threaded PyPI wheel. [Results, accuracy and limits](benchmarks/BATCH_GTSAM.md).
 
 **Batch SLAM vs Ceres 2.2:** with exactly ropt's residual and SuiteSparse CHOLMOD,
-ropt beats Ceres's default LM setup on CSAIL and both synthetic worlds (1.08x–2.11x)
-but not on Intel943. Ceres tuned the same way as ropt (large initial trust region,
-analytic Jacobians) is **1.45x–1.9x faster than ropt** on every dataset, because its
-iterations are cheaper. In the same campaigns ropt is 1.26x–2.54x faster than GTSAM.
+ropt beats Ceres's default LM setup on CSAIL, both synthetic worlds and Intel943 at
+tolerance 1e-10 (1.11x–2.32x); Intel943 at 1e-5 is a tie. Ceres tuned the same way as
+ropt (large initial trust region, analytic Jacobians) is still **1.33x–1.56x faster
+than ropt** on every dataset, because its iterations are cheaper. In the same
+campaigns ropt is 1.58x–3.01x faster than GTSAM. Supernodal sparse LDLᵀ updates
+(bit-identical factors) narrowed the tuned-Ceres gap from 1.45x–1.9x.
 [Three-way results](benchmarks/BATCH_COMPARISON.md) ·
 [compare in the browser](https://rsasaki0109.github.io/ropt/#bench).
 

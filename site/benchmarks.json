@@ -80,14 +80,14 @@
   "default": {
    "intel943": {
     "ropt-lm": {
-     "ms": 17.07,
+     "ms": 14.845,
      "iterations": 3.0,
      "cost": 273.23055580097497,
      "samples": 30,
      "objective": "ropt"
     },
     "gtsam-lm": {
-     "ms": 26.93,
+     "ms": 28.445,
      "iterations": 3.0,
      "cost": 273.23156127407174,
      "samples": 30,
@@ -95,7 +95,7 @@
      "ropt_cost": 273.23055591044135
     },
     "gtsam-gn": {
-     "ms": 21.467,
+     "ms": 23.42,
      "iterations": 3.0,
      "cost": 273.23156128964854,
      "samples": 30,
@@ -103,14 +103,14 @@
      "ropt_cost": 273.23055591044135
     },
     "ceres-lm": {
-     "ms": 13.651,
+     "ms": 14.582,
      "iterations": 4.0,
      "cost": 273.2311598084466,
      "samples": 30,
      "objective": "ropt"
     },
     "ceres-lm-tuned": {
-     "ms": 9.058,
+     "ms": 9.53,
      "iterations": 2.0,
      "cost": 273.2305561870449,
      "samples": 30,
@@ -119,14 +119,14 @@
    },
    "csail1045": {
     "ropt-lm": {
-     "ms": 11.866,
+     "ms": 12.071,
      "iterations": 6.0,
      "cost": 20.277564445109117,
      "samples": 30,
      "objective": "ropt"
     },
     "gtsam-lm": {
-     "ms": 25.187,
+     "ms": 28.748,
      "iterations": 4.0,
      "cost": 20.275441672078305,
      "samples": 30,
@@ -134,7 +134,7 @@
      "ropt_cost": 20.28659537555616
     },
     "gtsam-gn": {
-     "ms": 18.468,
+     "ms": 21.332,
      "iterations": 4.0,
      "cost": 20.2754416729207,
      "samples": 30,
@@ -142,14 +142,14 @@
      "ropt_cost": 20.28659537555616
     },
     "ceres-lm": {
-     "ms": 21.527,
+     "ms": 23.294,
      "iterations": 16.0,
      "cost": 20.27762933429011,
      "samples": 30,
      "objective": "ropt"
     },
     "ceres-lm-tuned": {
-     "ms": 7.959,
+     "ms": 8.844,
      "iterations": 5.0,
      "cost": 20.277607292037654,
      "samples": 30,
@@ -158,14 +158,14 @@
    },
    "manhattan3500": {
     "ropt-lm": {
-     "ms": 42.185,
+     "ms": 39.173,
      "iterations": 4.0,
      "cost": 827.1106217063474,
      "samples": 30,
      "objective": "ropt"
     },
     "gtsam-lm": {
-     "ms": 106.967,
+     "ms": 112.375,
      "iterations": 4.0,
      "cost": 827.1118450937947,
      "samples": 30,
@@ -173,7 +173,7 @@
      "ropt_cost": 827.1106216174632
     },
     "gtsam-gn": {
-     "ms": 82.75,
+     "ms": 81.383,
      "iterations": 4.0,
      "cost": 827.1118450893863,
      "samples": 30,
@@ -181,14 +181,14 @@
      "ropt_cost": 827.1106216174632
     },
     "ceres-lm": {
-     "ms": 52.044,
+     "ms": 55.287,
      "iterations": 8.0,
      "cost": 827.1111360193037,
      "samples": 30,
      "objective": "ropt"
     },
     "ceres-lm-tuned": {
-     "ms": 25.922,
+     "ms": 27.19,
      "iterations": 3.0,
      "cost": 827.1111819558923,
      "samples": 30,
@@ -197,14 +197,14 @@
    },
    "manhattan10000": {
     "ropt-lm": {
-     "ms": 193.592,
+     "ms": 177.678,
      "iterations": 5.0,
      "cost": 2833.3562237916794,
      "samples": 30,
      "objective": "ropt"
     },
     "gtsam-lm": {
-     "ms": 458.032,
+     "ms": 464.926,
      "iterations": 5.0,
      "cost": 2833.3603341910903,
      "samples": 30,
@@ -212,7 +212,7 @@
      "ropt_cost": 2833.3561810974
     },
     "gtsam-gn": {
-     "ms": 349.467,
+     "ms": 347.124,
      "iterations": 5.0,
      "cost": 2833.3603341969156,
      "samples": 30,
@@ -220,14 +220,14 @@
      "ropt_cost": 2833.3561810974
     },
     "ceres-lm": {
-     "ms": 393.527,
+     "ms": 391.332,
      "iterations": 19.0,
      "cost": 2833.402216478761,
      "samples": 30,
      "objective": "ropt"
     },
     "ceres-lm-tuned": {
-     "ms": 127.499,
+     "ms": 124.899,
      "iterations": 5.0,
      "cost": 2833.378535463492,
      "samples": 30,
@@ -238,14 +238,14 @@
   "strict": {
    "intel943": {
     "ropt-lm": {
-     "ms": 19.264,
+     "ms": 17.394,
      "iterations": 4.0,
      "cost": 273.23055580094837,
      "samples": 30,
      "objective": "ropt"
     },
     "gtsam-lm": {
-     "ms": 41.201,
+     "ms": 43.692,
      "iterations": 4.0,
      "cost": 273.2315612055102,
      "samples": 30,
@@ -253,7 +253,7 @@
      "ropt_cost": 273.23055582825424
     },
     "gtsam-gn": {
-     "ms": 33.817,
+     "ms": 35.921,
      "iterations": 5.0,
      "cost": 273.23156120742607,
      "samples": 30,
@@ -261,14 +261,14 @@
      "ropt_cost": 273.23055582825424
     },
     "ceres-lm": {
-     "ms": 18.114,
+     "ms": 19.292,
      "iterations": 6.0,
      "cost": 273.2305558057535,
      "samples": 30,
      "objective": "ropt"
     },
     "ceres-lm-tuned": {
-     "ms": 10.891,
+     "ms": 11.851,
      "iterations": 3.0,
      "cost": 273.23055580095803,
      "samples": 30,
@@ -277,14 +277,14 @@
    },
    "csail1045": {
     "ropt-lm": {
-     "ms": 14.746,
+     "ms": 15.415,
      "iterations": 8.0,
      "cost": 20.277564423902714,
      "samples": 30,
      "objective": "ropt"
     },
     "gtsam-lm": {
-     "ms": 31.255,
+     "ms": 33.682,
      "iterations": 4.0,
      "cost": 20.275441672078305,
      "samples": 30,
@@ -292,7 +292,7 @@
      "ropt_cost": 20.2865954301227
     },
     "gtsam-gn": {
-     "ms": 23.194,
+     "ms": 25.503,
      "iterations": 5.0,
      "cost": 20.27544167211875,
      "samples": 30,
@@ -300,14 +300,14 @@
      "ropt_cost": 20.2865954301227
     },
     "ceres-lm": {
-     "ms": 24.021,
+     "ms": 26.036,
      "iterations": 18.0,
      "cost": 20.277564425027993,
      "samples": 30,
      "objective": "ropt"
     },
     "ceres-lm-tuned": {
-     "ms": 10.242,
+     "ms": 10.97,
      "iterations": 7.0,
      "cost": 20.27756442403271,
      "samples": 30,
@@ -316,14 +316,14 @@
    },
    "manhattan3500": {
     "ropt-lm": {
-     "ms": 57.789,
+     "ms": 49.429,
      "iterations": 6.0,
      "cost": 827.1106215845415,
      "samples": 30,
      "objective": "ropt"
     },
     "gtsam-lm": {
-     "ms": 132.783,
+     "ms": 148.798,
      "iterations": 5.0,
      "cost": 827.1118450737206,
      "samples": 30,
@@ -331,7 +331,7 @@
      "ropt_cost": 827.1106216070812
     },
     "gtsam-gn": {
-     "ms": 98.424,
+     "ms": 108.042,
      "iterations": 5.0,
      "cost": 827.1118450795258,
      "samples": 30,
@@ -339,14 +339,14 @@
      "ropt_cost": 827.1106216070812
     },
     "ceres-lm": {
-     "ms": 62.233,
+     "ms": 67.428,
      "iterations": 10.0,
      "cost": 827.1106215845903,
      "samples": 30,
      "objective": "ropt"
     },
     "ceres-lm-tuned": {
-     "ms": 30.94,
+     "ms": 35.227,
      "iterations": 4.0,
      "cost": 827.1106216446805,
      "samples": 30,
@@ -355,14 +355,14 @@
    },
    "manhattan10000": {
     "ropt-lm": {
-     "ms": 249.321,
+     "ms": 218.635,
      "iterations": 7.0,
      "cost": 2833.3561810117994,
      "samples": 30,
      "objective": "ropt"
     },
     "gtsam-lm": {
-     "ms": 560.254,
+     "ms": 564.786,
      "iterations": 5.0,
      "cost": 2833.3603341910903,
      "samples": 30,
@@ -370,7 +370,7 @@
      "ropt_cost": 2833.3561810787446
     },
     "gtsam-gn": {
-     "ms": 399.047,
+     "ms": 406.539,
      "iterations": 6.0,
      "cost": 2833.3603341788794,
      "samples": 30,
@@ -378,14 +378,14 @@
      "ropt_cost": 2833.3561810787446
     },
     "ceres-lm": {
-     "ms": 526.049,
+     "ms": 506.33,
      "iterations": 26.0,
      "cost": 2833.356181014074,
      "samples": 30,
      "objective": "ropt"
     },
     "ceres-lm-tuned": {
-     "ms": 162.509,
+     "ms": 163.831,
      "iterations": 7.0,
      "cost": 2833.3561810122847,
      "samples": 30,
@@ -401,7 +401,7 @@
     "faster_than": {
      "gtsam-lm": 10,
      "gtsam-gn": 10,
-     "ceres-lm": 0,
+     "ceres-lm": 4,
      "ceres-lm-tuned": 0
     }
    },
@@ -419,7 +419,7 @@
     "faster_than": {
      "gtsam-lm": 10,
      "gtsam-gn": 10,
-     "ceres-lm": 9,
+     "ceres-lm": 10,
      "ceres-lm-tuned": 0
     }
    },
@@ -439,7 +439,7 @@
     "faster_than": {
      "gtsam-lm": 10,
      "gtsam-gn": 10,
-     "ceres-lm": 4,
+     "ceres-lm": 9,
      "ceres-lm-tuned": 0
     }
    },

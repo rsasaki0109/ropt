@@ -183,11 +183,12 @@ the live builder returns to the preceding 53 stages.
 ## Batch SE2 pose graphs: ropt vs GTSAM 4.3.0 vs Ceres 2.2.0
 
 [Three-way batch comparison](BATCH_COMPARISON.md) adds native Ceres 2.2.0, using
-exactly ropt's residual, to the same inputs and protocol. ropt is 1.26x–2.54x faster
-than GTSAM LM/GN in all 160 paired rounds. It beats default Ceres on CSAIL and both
-Manhattan worlds, but not on Intel943. Ceres with a large initial trust region and
-analytic Jacobians is 1.45x–1.9x faster than ropt everywhere. Symbolic LDLᵀ analysis
-now merges each column only into its elimination-tree parent; factors are unchanged.
+exactly ropt's residual, to the same inputs and protocol. ropt is 1.58x–3.01x faster
+than GTSAM LM/GN in all 160 paired rounds. It beats default Ceres on every dataset at
+tolerance 1e-10 (1.11x–2.32x); Intel943 at 1e-5 is a tie. Ceres with a large initial
+trust region and analytic Jacobians is 1.33x–1.56x faster than ropt everywhere.
+Elimination-tree symbolic analysis and supernodal numeric updates leave factors
+bit-for-bit unchanged and cut Manhattan10000 from about 0.29 s to 0.21 s.
 The playground's [comparison tab](https://rsasaki0109.github.io/ropt/#bench)
 shows these results and can run ropt's WebAssembly build on the same inputs.
 
