@@ -5,6 +5,7 @@ on:
     paths:
       - "crates/**"
       - "site/**"
+      - "benchmarks/batch_gtsam/prepare_datasets.py"
       - "Cargo.*"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
@@ -30,6 +31,7 @@ jobs:
           cp crates/ropt/tests/data/loop_se2.g2o site/data/loop4.g2o
           cp benchmarks/results/real_isam2/intel-vertigo943-original.g2o site/data/intel943.g2o
           cp benchmarks/results/csail_real_isam2/csail-se-sync1045-original.g2o site/data/csail1045.g2o
+          python3 benchmarks/batch_gtsam/prepare_datasets.py site/data/bench
           ls -la site site/data
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

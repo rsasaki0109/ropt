@@ -451,10 +451,14 @@ impl SparseLdlSymbolic {
                 return Err(Error::InvalidDimensions);
             }
             max_off_diagonal = max_off_diagonal.max(column.len() - 1);
-            for (i, &a) in column[1..].iter().enumerate() {
+            // Elimination-tree symbolic factorization: column k's pattern reaches every
+            // later column through its parent (first off-diagonal row), so merging only
+            // into the parent yields the identical exact fill. The fill budget counts the
+            // same distinct entries, so SparseFillLimit triggers exactly as before.
+            if let Some(&parent) = column.get(1) {
                 add_pattern_entries(
-                    &mut work[a],
-                    &column[i + 1..],
+                    &mut work[parent],
+                    &column[1..],
                     &mut entries,
                     options.max_entries,
                 )?;

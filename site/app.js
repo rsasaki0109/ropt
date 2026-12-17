@@ -61,7 +61,7 @@ document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () 
   document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('active', x === t));
   document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('active', p.id === t.dataset.tab));
   requestAnimationFrame(() => {
-    if (t.dataset.tab === 'slam') { drawGraph(); drawPgChart(); } else { drawFunction(); if (fn.trace.length) updateFnStats(); }
+    if (t.dataset.tab === 'slam') { drawGraph(); drawPgChart(); } else if (t.dataset.tab === 'fn') { drawFunction(); if (fn.trace.length) updateFnStats(); } else { loadBench(); }
   });
 }));
 
@@ -403,6 +403,119 @@ $('fn-algo').addEventListener('change', () => {
   const T = fn.trace; if (T.length) solveFrom(T[0], T[1]);
 });
 
+
+// ================================================================= vs GTSAM & Ceres
+// Archived native medians (site/benchmarks.json, written by
+// benchmarks/batch_gtsam/site_summary.py) plus optional live ropt-in-wasm runs.
+const bench = { data: null, loading: null, live: {}, running: false };
+const fmtMs = (ms) => (ms >= 100 ? ms.toFixed(0) : ms >= 10 ? ms.toFixed(1) : ms.toFixed(2)) + ' ms';
+
+function loadBench() {
+  if (!bench.loading) {
+    bench.loading = fetch('benchmarks.json').then((r) => {
+      if (!r.ok) throw new Error(`benchmarks.json: ${r.status}`);
+      return r.json();
+    }).then((d) => { bench.data = d; renderBench(); })
+      .catch((e) => { $('b-chart').textContent = `Could not load benchmark results: ${e.message}`; });
+  }
+  return bench.loading;
+}
+
+function benchRows(tol, ds) {
+  const d = bench.data, res = d.results[tol][ds.id];
+  const rows = d.variants.filter((v) => res[v.id]).map((v) => ({ ...v, ...res[v.id] }));
+  const live = bench.live[`${tol}/${ds.id}`];
+  if (live) rows.splice(1, 0, { id: 'ropt-wasm', label: 'ropt LM (this browser)', family: 'ropt', alt: true, ...live });
+  return rows;
+}
+
+function showTip(ev, html) {
+  let tip = document.querySelector('.b-tip');
+  if (!tip) { tip = document.createElement('div'); tip.className = 'b-tip'; document.body.appendChild(tip); }
+  tip.innerHTML = html; tip.hidden = false;
+  const x = Math.min(ev.clientX + 14, window.innerWidth - tip.offsetWidth - 8);
+  tip.style.left = `${x}px`; tip.style.top = `${ev.clientY + 14}px`;
+}
+function hideTip() { const tip = document.querySelector('.b-tip'); if (tip) tip.hidden = true; }
+
+function costText(r) {
+  if (r.objective === 'gtsam') return `final cost ${fmt(r.cost, 9)} (GTSAM Pose2 objective; scores ${fmt(r.ropt_cost, 9)} in ropt's)`;
+  return `final cost ${fmt(r.cost, 9)}`;
+}
+
+function renderBench() {
+  const d = bench.data; if (!d) return;
+  const tol = $('b-tol').value;
+  $('b-meta').innerHTML = d.meta.join(' ');
+  const chart = $('b-chart'); chart.innerHTML = '';
+  const table = ['<table><thead><tr><th>Dataset</th><th>Solver</th><th>median</th><th>vs ropt</th><th>ropt faster (rounds)</th><th>iterations</th><th>final cost (ropt objective)</th><th>timed solves</th></tr></thead><tbody>'];
+  for (const ds of d.datasets) {
+    const rows = benchRows(tol, ds);
+    const ropt = rows.find((r) => r.id === 'ropt-lm');
+    const max = Math.max(...rows.map((r) => r.ms));
+    const g = document.createElement('div'); g.className = 'b-group';
+    const w = d.wins[tol][ds.id];
+    g.innerHTML = `<h3>${ds.label}<small>${ds.poses.toLocaleString()} poses · ${ds.edges.toLocaleString()} edges</small></h3>`;
+    for (const r of rows) {
+      const ratio = r.ms / ropt.ms;
+      const rel = r.id === 'ropt-lm' ? '' : r.id === 'ropt-wasm' ? `<em>${ratio.toFixed(2)}× native</em>` : `<em>${ratio.toFixed(2)}×</em>`;
+      const row = document.createElement('div'); row.className = 'b-row';
+      row.innerHTML = `<span class="b-name">${r.label}</span><span class="b-track"><span class="b-bar ${r.family}${r.alt ? ' alt' : ''}" style="width:${(100 * r.ms / max).toFixed(2)}%"></span></span><span class="b-val">${fmtMs(r.ms)}${rel}</span>`;
+      const won = w.faster_than[r.id];
+      const tip = `<b>${r.label}</b> · ${ds.label}<br>median ${fmtMs(r.ms)} over ${r.samples} timed solves`
+        + (won == null ? '' : `<br>ropt faster in ${won}/${w.rounds} paired rounds`)
+        + `<br>${r.iterations} iterations · ${costText(r)}${r.note ? `<br>${r.note}` : ''}`;
+      row.addEventListener('mousemove', (ev) => showTip(ev, tip));
+      row.addEventListener('mouseleave', hideTip);
+      g.appendChild(row);
+      const cost = r.objective === 'gtsam' ? r.ropt_cost : r.cost;
+      table.push(`<tr><td>${ds.label}</td><td>${r.label}</td><td>${fmtMs(r.ms)}</td><td>${r.id === 'ropt-lm' ? '1.00×' : `${ratio.toFixed(2)}×`}</td><td>${won == null ? '–' : `${won}/${w.rounds}`}</td><td>${r.iterations}</td><td>${cost == null ? '–' : fmt(cost, 10)}</td><td>${r.samples}</td></tr>`);
+    }
+    chart.appendChild(g);
+  }
+  table.push('</tbody></table>');
+  $('b-table').innerHTML = table.join('');
+  $('b-legend').innerHTML = d.variants.map((v) => `<span><i class="b-bar ${v.family}${v.alt ? ' alt' : ''}" style="position:static;display:inline-block"></i>${v.label}${v.detail ? ` — ${v.detail}` : ''}</span>`).join('')
+    + '<span><i class="b-bar ropt alt" style="position:static;display:inline-block"></i>ropt LM in this browser (after you press Run)</span>';
+}
+
+async function runBenchLive() {
+  if (bench.running || !bench.data) return;
+  bench.running = true; $('b-run').disabled = true;
+  const tol = $('b-tol').value;
+  const tolerance = bench.data.tolerances[tol];
+  try {
+    for (const ds of bench.data.datasets) {
+      $('b-status').textContent = `fetching ${ds.label}…`;
+      await new Promise((r) => setTimeout(r, 0));
+      const text = await (await fetch(ds.file)).text();
+      if (withString(text, (p, l) => wasm.pg_parse(p, l)) < 0 || wasm.pg_bench_prepare() < 0) throw new Error(lastError());
+      const times = [];
+      let info;
+      for (let k = 0; k < 4; k++) {
+        $('b-status').textContent = `${ds.label}: solve ${k + 1}/4…`;
+        await new Promise((r) => setTimeout(r, 0));
+        const t0 = performance.now();
+        if (wasm.pg_bench_solve(tolerance) < 0) throw new Error(lastError());
+        const ms = performance.now() - t0;
+        if (k > 0) times.push(ms);
+        info = f64s(wasm.pg_step_ptr(), 4).slice();
+      }
+      times.sort((a, b) => a - b);
+      bench.live[`${tol}/${ds.id}`] = { ms: times[1], iterations: info[0], cost: info[2], samples: 3, objective: 'ropt',
+        note: `WebAssembly in ${navigator.userAgent.match(/(Firefox|Edg|Chrome|Safari)\/[\d.]+/)?.[0] || 'this browser'}, not pinned; browser timers may be coarse` };
+      renderBench();
+    }
+    $('b-status').textContent = 'done — hover a bar for details';
+  } catch (e) {
+    $('b-status').textContent = `failed: ${e.message || e}`;
+  } finally {
+    bench.running = false; $('b-run').disabled = false;
+  }
+}
+$('b-tol').addEventListener('change', renderBench);
+$('b-run').addEventListener('click', runBenchLive);
+
 window.addEventListener('resize', () => { drawGraph(); drawPgChart(); drawFunction(); if (fn.trace.length) updateFnStats(); });
 
 // ---------------------------------------------------------------- boot
@@ -421,6 +534,7 @@ window.addEventListener('resize', () => { drawGraph(); drawPgChart(); drawFuncti
     prepare();
     selectProblem();
     if (link === 'fn' || problems.includes(link)) document.querySelector('.tab[data-tab=fn]').click();
+    if (['bench', 'gtsam', 'ceres', 'compare'].includes(link)) document.querySelector('.tab[data-tab=bench]').click();
   } catch (e) {
     showError(`Failed to start WebAssembly: ${e}`);
   }

@@ -16,6 +16,7 @@
   <nav>
     <button class="tab active" data-tab="slam">Pose-graph SLAM</button>
     <button class="tab" data-tab="fn">LM on 2D functions</button>
+    <button class="tab" data-tab="bench">vs GTSAM &amp; Ceres</button>
     <a class="gh" href="https://github.com/rsasaki0109/ropt" target="_blank" rel="noopener">GitHub ↗</a>
   </nav>
 </header>
@@ -132,6 +133,35 @@
   <div class="stage">
     <canvas id="fn-canvas" class="crosshair"></canvas>
     <canvas id="fn-chart" class="chart"></canvas>
+  </div>
+</section>
+<section id="bench" class="panel">
+  <aside class="controls">
+    <fieldset>
+      <legend>Batch SE(2) pose graphs</legend>
+      <label>Stopping tolerance
+        <select id="b-tol">
+          <option value="default">relative cost change 1e-5</option>
+          <option value="strict">1e-10 (all reach the same optimum)</option>
+        </select>
+      </label>
+      <p class="note">Native timings: one solve from the same seeds to convergence, single thread, pinned to one CPU, fresh process per solver, median of every timed solve in two independent campaigns. Bars are scaled per dataset; the multiplier is time relative to ropt.</p>
+      <p class="note" id="b-meta"></p>
+    </fieldset>
+    <fieldset>
+      <legend>Run ropt here</legend>
+      <p class="note">Runs the identical inputs and options through ropt compiled to WebAssembly in this tab (1 warm-up + 3 timed solves each) and adds a hatched bar. Browser WebAssembly is usually slower than native code, so compare it with the native ropt bar, not across solvers.</p>
+      <button id="b-run" class="primary">▶ Run ropt in this browser</button>
+      <p class="note" id="b-status"></p>
+    </fieldset>
+  </aside>
+  <div class="stage">
+    <div id="b-chart" class="bench-chart" role="img" aria-label="Solve time per dataset and solver"></div>
+    <div class="bench-legend" id="b-legend"></div>
+    <details class="bench-table" open>
+      <summary>Table view</summary>
+      <div id="b-table"></div>
+    </details>
   </div>
 </section>
 </main>

@@ -726,6 +726,7 @@ struct State {
     error: String,
     trace: Vec<f64>,
     step: [f64; 11],
+    bench: Option<LoadedPoseGraph2>,
 }
 thread_local! {
     static STATE: RefCell<State> = RefCell::new(State::default());
@@ -814,6 +815,58 @@ pub extern "C" fn pg_reseed(mode: u32, sigma_t: f64, sigma_r: f64, seed: u32) ->
             _ => {}
         }
         0
+    })
+}
+/// Build the pending graph (file seeds, no robust loss, analytic Jacobians) for
+/// [`pg_bench_solve`], so graph construction stays outside the timed region.
+#[unsafe(no_mangle)]
+pub extern "C" fn pg_bench_prepare() -> i32 {
+    with(|s| {
+        let Some(g) = s.pending.as_ref() else {
+            return fail(s, "no graph loaded".into());
+        };
+        let built = PoseGraph2::from_reader(g.to_g2o().as_bytes())
+            .map_err(|e| e.to_string())
+            .and_then(|d| {
+                d.build_with_jacobians(None, PoseJacobian::Analytic)
+                    .map_err(|e| e.to_string())
+            });
+        match built {
+            Ok(loaded) => {
+                let n = loaded.variables.len() as i32;
+                s.bench = Some(loaded);
+                n
+            }
+            Err(e) => fail(s, e),
+        }
+    })
+}
+/// One full batch solve with the same options as the native
+/// `benchmark_batch_se2` example (recommended pose-graph options, 100 iterations).
+/// Writes `[iterations, initial cost, final cost, termination]` to the step buffer.
+#[unsafe(no_mangle)]
+pub extern "C" fn pg_bench_solve(cost_tolerance: f64) -> i32 {
+    with(|s| {
+        let Some(loaded) = s.bench.as_ref() else {
+            return fail(s, "call pg_bench_prepare first".into());
+        };
+        let options = Options {
+            max_iterations: 100,
+            cost_tolerance,
+            ..LoadedPoseGraph2::recommended_options()
+        };
+        match solve_local(&loaded.graph, loaded.graph.initial(), &options) {
+            Ok(r) => {
+                s.step[..4].copy_from_slice(&[
+                    r.iterations.len() as f64,
+                    r.initial_cost,
+                    r.cost,
+                    f64::from(termination_code(r.termination)),
+                ]);
+                0
+            }
+            Err(e) => fail(s, format!("{e:?}")),
+        }
     })
 }
 /// Build a solver session from the pending graph (which is kept for resets).

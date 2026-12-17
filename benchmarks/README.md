@@ -180,6 +180,17 @@ All 12,528 timed arrivals preserve exact poses/non-timing work and pass unchange
 accuracy/native agreement checks. The candidate's 54-stage recipe stays frozen;
 the live builder returns to the preceding 53 stages.
 
+## Batch SE2 pose graphs: ropt vs GTSAM 4.3.0 vs Ceres 2.2.0
+
+[Three-way batch comparison](BATCH_COMPARISON.md) adds native Ceres 2.2.0, using
+exactly ropt's residual, to the same inputs and protocol. ropt is 1.26x–2.54x faster
+than GTSAM LM/GN in all 160 paired rounds. It beats default Ceres on CSAIL and both
+Manhattan worlds, but not on Intel943. Ceres with a large initial trust region and
+analytic Jacobians is 1.45x–1.9x faster than ropt everywhere. Symbolic LDLᵀ analysis
+now merges each column only into its elimination-tree parent; factors are unchanged.
+The playground's [comparison tab](https://rsasaki0109.github.io/ropt/#bench)
+shows these results and can run ropt's WebAssembly build on the same inputs.
+
 ## Batch SE2 pose graphs versus GTSAM 4.3.0
 
 [Batch LM versus GTSAM LM/GN](BATCH_GTSAM.md) solves Intel943, CSAIL1045 and
