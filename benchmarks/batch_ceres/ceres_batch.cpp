@@ -12,6 +12,7 @@
 #include <Eigen/Core>
 #include <chrono>
 #include <array>
+#include <cstdlib>
 #include <cmath>
 #include <cstdio>
 #include <fstream>
@@ -189,6 +190,13 @@ int main(int argc, char** argv) {
           ceres::TerminationTypeToString(summary.termination_type),
           summary.IsSolutionUsable() ? "true" : "false");
       std::fflush(stdout);
+      if (getenv("CERES_TRACE")) {
+        std::fprintf(stderr, "%s\n", summary.message.c_str());
+        for (const auto& it : summary.iterations)
+          std::fprintf(stderr, "it %d cost %.10e change %.3e |g| %.3e |step| %.3e radius %.3e linear %d\n",
+                       it.iteration, it.cost, it.cost_change, it.gradient_max_norm, it.step_norm,
+                       it.trust_region_radius, it.linear_solver_iterations);
+      }
     }
   }
   if (!output.empty()) {

@@ -703,8 +703,22 @@ impl LocalProblem for FactorGraph {
         let mut residuals = DVector::zeros(self.residual_size);
         let mut offsets = Vec::with_capacity(self.residual_size + 1);
         offsets.push(0);
-        let mut indices = Vec::new();
-        let mut values = Vec::new();
+        // Upper bound on stored entries (every active block entry), so the CSR
+        // arrays never reallocate while factors are visited.
+        let bound = self
+            .factors
+            .iter()
+            .map(|f| {
+                f.residuals
+                    * f.variables
+                        .iter()
+                        .filter_map(|id| self.variables[id.index].tangent.as_ref())
+                        .map(|t| t.len())
+                        .sum::<usize>()
+            })
+            .sum();
+        let mut indices = Vec::with_capacity(bound);
+        let mut values = Vec::with_capacity(bound);
         let mut order = Vec::new();
         self.visit_factors(x, |row, f, residual, blocks| {
             residuals.rows_mut(row, f.residuals).copy_from(&residual);
