@@ -711,17 +711,31 @@ fn factor_numeric(
     let (offsets, indices) = j.pattern();
     let numeric = j.values();
     let mut assembly_index = 0;
+    // Without a stored plan, rows repeating the previous row's support (the
+    // residual rows of one factor) reuse its looked-up destinations.
+    let mut row_targets = Vec::new();
     for row in 0..j.shape().0 {
+        let support = &indices[offsets[row]..offsets[row + 1]];
+        let planned = symbolic.assembly_targets.as_deref();
+        if planned.is_none() && !(row > 0 && support == &indices[offsets[row - 1]..offsets[row]]) {
+            row_targets.clear();
+            for (a, &first) in support.iter().enumerate() {
+                let ca = symbolic.inverse[first];
+                for &second in &support[a..] {
+                    let cb = symbolic.inverse[second];
+                    row_targets.push(symbolic.entry(ca.min(cb), ca.max(cb)));
+                }
+            }
+        }
+        let mut pair = 0;
         for a in offsets[row]..offsets[row + 1] {
-            let ca = symbolic.inverse[indices[a]];
             for b in a..offsets[row + 1] {
-                let cb = symbolic.inverse[indices[b]];
-                let target = if let Some(targets) = &symbolic.assembly_targets {
-                    targets[assembly_index]
-                } else {
-                    symbolic.entry(ca.min(cb), ca.max(cb))
+                let target = match planned {
+                    Some(targets) => targets[assembly_index],
+                    None => row_targets[pair],
                 };
                 assembly_index += 1;
+                pair += 1;
                 values[target] += numeric[a] * numeric[b];
                 if !values[target].is_finite() {
                     return Err(Error::NonFinite);
